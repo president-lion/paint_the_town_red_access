@@ -11,6 +11,7 @@ namespace PaintTheTownRedAccess;
 ///   PageUp / PageDown         in a level: previous / next scanned thing; in menus: previous / next tab
 ///   Ctrl+PageUp / PageDown    scanner category
 ///   Home                      where the selected thing is
+///   Shift+Home                walk there by itself (AutoWalk)
 ///   End                       beacon on/off
 ///   Shift+End                 enemy sounds on/off
 ///   M                         buttons menu (ButtonMenu)
@@ -43,7 +44,10 @@ internal static class Hotkeys
             if (Input.GetKeyDown(KeyCode.Z)) FaceEnemy.Turn();
             if (Input.GetKeyDown(KeyCode.V)) WeaponSeek.Toggle();
             if (Input.GetKeyDown(KeyCode.J)) Openings.Say();
-            if (Input.GetKeyDown(KeyCode.Home)) Scanner.SaySelected();
+            if (Input.GetKeyDown(KeyCode.Home))
+            {
+                if (shift) AutoWalk.Toggle(); else Scanner.SaySelected();
+            }
             if (Input.GetKeyDown(KeyCode.End))
             {
                 if (shift) EnemyRadar.Toggle(); else Scanner.ToggleBeacon();

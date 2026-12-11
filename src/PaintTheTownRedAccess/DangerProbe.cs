@@ -177,6 +177,20 @@ internal static class DangerProbe
         return first;
     }
 
+    /// <summary>
+    /// What lies <paramref name="dist"/> metres from <paramref name="feet"/> along <paramref name="dir"/>:
+    /// "water", "drop" or null. A drop behind a wall is not counted (same rule as the warning).
+    /// Used by AutoWalk so it never walks you into the sea or off a ledge.
+    /// </summary>
+    public static string Ahead(Vector3 feet, Vector3 dir, float dist)
+    {
+        if (!_scanned) Scan();
+        var chest = feet + Vector3.up * ChestHeight;
+        var what = Probe(chest + dir * dist, feet.y);
+        if (what == "drop" && dist > WallDistance(chest, dir) - 0.2f) return null;
+        return what;
+    }
+
     /// <summary>Static level geometry: not a trigger, a kill zone, a loose prop or a person.</summary>
     public static bool IsSolid(Collider c)
     {

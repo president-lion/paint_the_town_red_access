@@ -76,8 +76,12 @@ internal static class Scanner
 
     public static void StopBeacon() => _beacon = false;
 
+    public static Transform Selected => _selected;
+    public static string SelectedName => _selectedName;
+
     public static void ToggleBeacon()
     {
+        AutoWalk.Stop();
         if (!_beacon && _selected == null) { Speech.Say(Strings.NothingSelected); return; }
         _beacon = !_beacon;
         if (_beacon) WeaponSeek.Stop();

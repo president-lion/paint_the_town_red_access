@@ -20,6 +20,7 @@ internal static class PathGuide
     private const float Replan = 0.6f;
     private const float MaxSteer = 10f;
     private const float ChestHeight = 1.2f;
+    private const float KneeHeight = 0.65f; // above the controller step height, so steps and sills do not count
 
     private static readonly List<Vector3> _points = new();
     private static ABPath _pending;
@@ -39,7 +40,9 @@ internal static class PathGuide
     }
 
     /// <summary>The point to head for now to reach <paramref name="goal"/>.</summary>
-    public static Vector3 Steer(Vector3 from, Vector3 goal)
+    /// <param name="clearance">0 for a thin sight line (the beacon); the body radius for auto-walk,
+    /// which then also needs a clear line at knee height so it does not cut corners into door frames.</param>
+    public static Vector3 Steer(Vector3 from, Vector3 goal, float clearance = 0f)
     {
         if ((goal - _goal).sqrMagnitude > 4f) { Reset(); _goal = goal; }
         Poll(from, goal);
@@ -60,7 +63,10 @@ internal static class PathGuide
         {
             var p = _points[i];
             if (Flat(p - from).magnitude > MaxSteer) continue;
-            if (CanSee(chest, p + Vector3.up * ChestHeight)) { steer = p; break; }
+            if (!CanSee(chest, p + Vector3.up * ChestHeight, clearance)) continue;
+            if (clearance > 0f && !CanSee(from + Vector3.up * KneeHeight, p + Vector3.up * KneeHeight, clearance)) continue;
+            steer = p;
+            break;
         }
 
         var rest = Flat(_points[Math.Min(nearest + 1, _points.Count - 1)] - from).magnitude;
@@ -101,15 +107,18 @@ internal static class PathGuide
         _pending = path;
     }
 
-    private static bool CanSee(Vector3 a, Vector3 b)
+    private static bool CanSee(Vector3 a, Vector3 b, float radius = 0f)
     {
         var d = b - a;
-        var hits = Physics.RaycastAll(a, d.normalized, d.magnitude, ~0, QueryTriggerInteraction.Ignore);
+        var hits = radius > 0f
+            ? Physics.SphereCastAll(a, radius, d.normalized, d.magnitude, ~0, QueryTriggerInteraction.Ignore)
+            : Physics.RaycastAll(a, d.normalized, d.magnitude, ~0, QueryTriggerInteraction.Ignore);
         if (hits == null) return true;
         foreach (var h in hits)
         {
             var c = h.collider;
             if (c == null) continue;
+            if (radius > 0f && h.distance <= 0f) continue; // already touching at the start (floor, wall beside you)
             var rb = c.attachedRigidbody;
             if (rb != null && !rb.isKinematic) continue;
             if (c.GetComponentInParent<Enemy>() != null || c.GetComponentInParent<PTTRPlayer>() != null) continue;

@@ -59,6 +59,7 @@ internal static class WeaponSeek
         if (_target != null) { Stop(); Speech.Say(Strings.SeekOff); return; }
         if (!Pick(null)) { Speech.Say(Strings.NoWeapons); return; }
         Scanner.StopBeacon();
+        AutoWalk.Stop();
         PathGuide.Reset();
         var p = Game.Player;
         var d = Flat(_target.transform.position - p.transform.position).magnitude;

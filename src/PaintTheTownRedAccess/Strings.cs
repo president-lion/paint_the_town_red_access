@@ -70,6 +70,11 @@ internal static class Strings
     public const string Gone = "{0} is gone";
     public const string BeaconOn = "beacon on";
     public const string BeaconOff = "beacon off";
+    public const string WalkingTo = "walking to {0}, {1}";
+    public const string WalkOff = "walk stopped";
+    public const string WalkWater = "walk stopped, water ahead";
+    public const string WalkDrop = "walk stopped, drop ahead";
+    public const string WalkStuck = "stuck, can't get to {0}, {1} away";
     public const string Arrived = "arrived at {0}";
     public const string Angry = "angry";
     public const string Neutral = "neutral";
