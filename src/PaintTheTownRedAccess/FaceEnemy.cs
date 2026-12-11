@@ -23,10 +23,13 @@ internal static class FaceEnemy
         for (var i = 0; i < list.Count; i++)
         {
             var e = list[i];
-            if (e == null || !e.isActiveAndEnabled || e.IsDead() || !EnemyRadar.Hostile(e)) continue;
+            if (e == null || !e.isActiveAndEnabled || e.IsDead()) continue;
+            if (e.CurrentPlayerRelation == Enemy.PlayerRelation.Friendly && !e.IsFightingPlayer()) continue;
             var d = e.transform.position - from;
             d.y = 0f;
-            var score = d.magnitude + (e.IsDown() ? 1000f : 0f); // standing ones first
+            // Hostile and standing first, then hostile on the ground, then neutral people (bar
+            // patrons who have not joined the fight yet: still targets).
+            var score = d.magnitude + (e.IsDown() ? 1000f : 0f) + (EnemyRadar.Hostile(e) ? 0f : 10000f);
             if (score < bestScore) { bestScore = score; best = e; }
         }
         if (best == null) { Speech.Say(Strings.NoEnemies); return; }

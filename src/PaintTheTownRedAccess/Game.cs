@@ -18,6 +18,32 @@ internal static class Game
         }
     }
 
+    /// <summary>A mod menu is open and swallowing game input (ButtonMenu, WorkshopMenu).</summary>
+    public static bool ModMenuBlocking => ButtonMenu.BlockingInput || WorkshopMenu.BlockingInput;
+
+    private static CharacterController _cc;
+
+    /// <summary>
+    /// The floor under the player: the bottom of the CharacterController capsule. The PTTRPlayer
+    /// transform is the capsule centre, about 1 m above the floor (log: player y 1.2-1.4 with
+    /// bottles on the same floor at 0.2), so height offsets must start from here.
+    /// </summary>
+    public static Vector3 Feet(Vector3 playerPos)
+    {
+        if (_cc == null)
+        {
+            var c = UnityEngine.Object.FindObjectOfType<PTTRFirstPersonController>();
+            _cc = c != null ? c.GetComponent<CharacterController>() : null;
+        }
+        if (_cc != null)
+        {
+            var bottom = _cc.bounds.min.y;
+            if (Mathf.Abs(bottom - playerPos.y) < 2.5f) { playerPos.y = bottom; return playerPos; }
+        }
+        playerPos.y -= 1f;
+        return playerPos;
+    }
+
     public static Transform View
     {
         get

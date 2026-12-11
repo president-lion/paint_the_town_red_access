@@ -94,8 +94,27 @@ public sealed class Mod : MelonMod
     public override void OnSceneWasLoaded(int buildIndex, string sceneName)
     {
         Log.Info("Scene", $"loaded {buildIndex} {sceneName}");
-        try { MenuReader.OnSceneLoaded(); ScreenWatch.OnSceneLoaded(); EnemyRadar.OnSceneLoaded(); Scanner.OnSceneLoaded(); DangerProbe.OnSceneLoaded(); TrapWarning.OnSceneLoaded(); WeaponSeek.OnSceneLoaded(); AutoWalk.OnSceneLoaded(); WallBump.OnSceneLoaded(); BrawlersBlunder.OnSceneLoaded(); ButtonMenu.OnSceneLoaded(); WorkshopMenu.OnSceneLoaded(); LevelButtons.OnSceneLoaded(); }
-        catch (Exception ex) { Log.Once("SceneLoaded", ex); }
+        // Each reset on its own, so one failing module cannot leave the others stale for the new scene.
+        Reset("MenuReader", MenuReader.OnSceneLoaded);
+        Reset("ScreenWatch", ScreenWatch.OnSceneLoaded);
+        Reset("EnemyRadar", EnemyRadar.OnSceneLoaded);
+        Reset("Scanner", Scanner.OnSceneLoaded);
+        Reset("DangerProbe", DangerProbe.OnSceneLoaded);
+        Reset("TrapWarning", TrapWarning.OnSceneLoaded);
+        Reset("WeaponSeek", WeaponSeek.OnSceneLoaded);
+        Reset("PathGuide", PathGuide.OnSceneLoaded);
+        Reset("AutoWalk", AutoWalk.OnSceneLoaded);
+        Reset("WallBump", WallBump.OnSceneLoaded);
+        Reset("BrawlersBlunder", BrawlersBlunder.OnSceneLoaded);
+        Reset("ButtonMenu", ButtonMenu.OnSceneLoaded);
+        Reset("WorkshopMenu", WorkshopMenu.OnSceneLoaded);
+        Reset("LevelButtons", LevelButtons.OnSceneLoaded);
+    }
+
+    private static void Reset(string module, Action reset)
+    {
+        try { reset(); }
+        catch (Exception ex) { Log.Warn("Scene", $"{module} reset failed: {ex.Message}"); Log.Once("Scene." + module, ex); }
     }
 
     public override void OnDeinitializeMelon() => Speech.Shutdown();

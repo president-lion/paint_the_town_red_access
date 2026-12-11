@@ -241,7 +241,7 @@ internal static class Scanner
     {
         var name = EnemyRadar.TypeName(e);
         if (e.IsDown()) name += ", " + Strings.Down;
-        var rel = e.playerRelation;
+        var rel = e.CurrentPlayerRelation;
         if (!EnemyRadar.Hostile(e))
             name += ", " + (rel == Enemy.PlayerRelation.Neutral ? Strings.Neutral : Strings.Friendly);
         return name;

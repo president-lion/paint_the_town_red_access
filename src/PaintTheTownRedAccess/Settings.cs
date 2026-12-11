@@ -35,7 +35,7 @@ internal static class Settings
     public static bool Radar
     {
         get => _radar?.Value ?? true;
-        set { if (_radar != null) _radar.Value = value; }
+        set { if (_radar != null) { _radar.Value = value; MelonLoader.MelonPreferences.Save(); } }
     }
 
     public static void Init()

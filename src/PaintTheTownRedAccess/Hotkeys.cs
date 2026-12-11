@@ -36,7 +36,7 @@ internal static class Hotkeys
         if (Input.GetKeyDown(KeyCode.PageUp)) Page(-1, ctrl, inPlay);
         if (Input.GetKeyDown(KeyCode.PageDown)) Page(1, ctrl, inPlay);
 
-        if (!inPlay && Input.GetKeyDown(KeyCode.B) && !ctrl && !shift) BrawlersBlunder.Toggle();
+        if (!inPlay && Input.GetKeyDown(KeyCode.B) && !ctrl && !shift && !TypingInGame()) BrawlersBlunder.Toggle();
 
         if (inPlay)
         {
@@ -65,6 +65,14 @@ internal static class Hotkeys
             UiDump.Write();
             Speech.Say(Strings.UiDumpWritten);
         }
+    }
+
+    /// <summary>A game text box has focus (level editor names, search fields): letters are text, not keys.</summary>
+    private static bool TypingInGame()
+    {
+        var sel = UnityEngine.EventSystems.EventSystem.current?.currentSelectedGameObject;
+        return sel != null && (sel.GetComponent<UnityEngine.UI.InputField>() != null ||
+                               sel.GetComponent<Il2CppTMPro.TMP_InputField>() != null);
     }
 
     private static void Page(int step, bool ctrl, bool inPlay)

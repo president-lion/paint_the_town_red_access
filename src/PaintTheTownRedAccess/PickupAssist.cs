@@ -8,7 +8,7 @@ namespace PaintTheTownRedAccess;
 /// ray and sphere casts straight out of the camera hit - a weapon or a WorldButton - so you
 /// must face it, and look down for things on the floor. After E, if the game neither picked
 /// up a weapon nor pressed the nearest button, this does whichever of the two is nearer
-/// within reach (PTTRPlayer.PickUpWeapon / WorldButton.PressButton) and says what it did.
+/// within reach and in sight (PTTRPlayer.PickUpWeapon / WorldButton.PressButton) and says what it did.
 /// </summary>
 internal static class PickupAssist
 {
@@ -19,6 +19,7 @@ internal static class PickupAssist
     private static IntPtr _heldBefore;
     private static WorldButton _buttonBefore;
     private static bool _buttonWasPressed;
+    private static float _buttonT;
 
     public static void Tick()
     {
@@ -32,6 +33,7 @@ internal static class PickupAssist
             _heldBefore = Held(p);
             _buttonBefore = NearestButton(from, out _);
             _buttonWasPressed = _buttonBefore != null && _buttonBefore.pressed;
+            _buttonT = _buttonBefore != null ? _buttonBefore.pressChangeT : 0f;
             _checkAt = now + CheckDelay;
             return;
         }
@@ -39,7 +41,10 @@ internal static class PickupAssist
         if (_checkAt < 0f || now < _checkAt) return;
         _checkAt = -1f;
         if (Held(p) != _heldBefore) return; // the game picked something up
-        if (_buttonBefore != null && _buttonBefore.pressed != _buttonWasPressed) return; // the game pressed it
+        // The game pressed it: pressed flipped, or its press animation moved (a one-shot button
+        // can finish and flip back within the check delay, so pressed alone is not enough).
+        if (_buttonBefore != null &&
+            (_buttonBefore.pressed != _buttonWasPressed || Mathf.Abs(_buttonBefore.pressChangeT - _buttonT) > 0.001f)) return;
 
         var weapon = NearestWeapon(from, out var weaponDist);
         var button = NearestButton(from, out var buttonDist);
@@ -73,14 +78,41 @@ internal static class PickupAssist
         return dist <= Reach ? dist : float.MaxValue;
     }
 
+    /// <summary>
+    /// No wall, counter front or floor between the eyes and the thing: the game's E is a ray from
+    /// the camera, so the assist must not reach through solid level geometry either. Loose props,
+    /// people and anything within 0.3 m of the thing itself (the shelf it sits on) do not block.
+    /// </summary>
+    private static bool InSight(Transform t)
+    {
+        var view = Game.View;
+        if (view == null) return true;
+        var eye = view.position;
+        var d = t.position - eye;
+        var len = d.magnitude;
+        if (len < 0.05f) return true;
+        var hits = Physics.RaycastAll(eye, d / len, len, ~0, QueryTriggerInteraction.Ignore);
+        if (hits == null) return true;
+        foreach (var h in hits)
+        {
+            if (h.distance > len - 0.3f) continue;
+            var c = h.collider;
+            if (c == null || c.transform.IsChildOf(t)) continue;
+            if (DangerProbe.IsSolid(c)) return false;
+        }
+        return true;
+    }
+
     private static Weapon NearestWeapon(Vector3 from, out float best)
     {
         Weapon found = null;
         best = float.MaxValue;
         foreach (var w in UnityEngine.Object.FindObjectsOfType<Weapon>())
         {
-            if (w == null || w.held || w.isStaticNonWeapon || w.hasBroken || !w.gameObject.activeInHierarchy) continue;
+            // mustBePickedUpByEnemyFirst: the game's own E refuses these too (InteractWithWeaponOrButton).
+            if (w == null || w.held || w.isStaticNonWeapon || w.mustBePickedUpByEnemyFirst || w.hasBroken || !w.gameObject.activeInHierarchy) continue;
             var d = Dist(from, w.transform.position);
+            if (d < best && !InSight(w.transform)) continue;
             if (d < best) { best = d; found = w; }
         }
         return found;
@@ -94,6 +126,7 @@ internal static class PickupAssist
         {
             if (b == null || b.tempCantUse || !b.gameObject.activeInHierarchy) continue;
             var d = Dist(from, b.transform.position);
+            if (d < best && !InSight(b.transform)) continue;
             if (d < best) { best = d; found = b; }
         }
         return found;

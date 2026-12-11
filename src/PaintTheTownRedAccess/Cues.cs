@@ -54,7 +54,13 @@ internal static class Cues
             byte[] wav = null;
             var file = Path.Combine(SoundDir, c.ToString().ToLowerInvariant() + ".wav");
             try { if (File.Exists(file)) wav = File.ReadAllBytes(file); } catch { }
-            _sounds[c] = Fmod.Load(wav ?? WavSynth.ToWav(Make(c)), Loops(c));
+            var h = wav != null ? Fmod.Load(wav, Loops(c)) : IntPtr.Zero;
+            if (h == IntPtr.Zero)
+            {
+                if (wav != null) Log.Warn("Cues", $"{file} could not be loaded, using the built-in sound");
+                h = Fmod.Load(WavSynth.ToWav(Make(c)), Loops(c));
+            }
+            _sounds[c] = h;
         }
         Log.Info("Cues", "loaded");
         return true;

@@ -81,6 +81,13 @@ internal static class WorkshopMenu
             if (_panelShowing && Input.GetKeyDown(KeyCode.L)) Show();
             return;
         }
+        // The Enter (or Space) that opened the game's screen is still down on the frame the list
+        // opens: ignore activation keys until they have been let go, or it plays the first level.
+        if (_waitRelease)
+        {
+            if (Input.GetKey(KeyCode.Return) || Input.GetKey(KeyCode.KeypadEnter) || Input.GetKey(KeyCode.Space)) return;
+            _waitRelease = false;
+        }
 
         PollQueries();
         var ctrl = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
@@ -109,6 +116,8 @@ internal static class WorkshopMenu
         var now = Time.unscaledTime;
         if (now < _nextPanelCheck) return;
         _nextPanelCheck = now + 0.25f;
+        // Only the main menu has this screen; in a level (even paused or dead) don't search for it.
+        if (_panel == null && Game.Player != null) return;
         if (_panel == null)
             foreach (var p in UnityEngine.Object.FindObjectsOfType<FinalMenuUGCLevels>())
                 // The co-op copy of the screen only picks a level for the host; leave it to the game.
@@ -122,9 +131,12 @@ internal static class WorkshopMenu
         }
     }
 
+    private static bool _waitRelease;
+
     private static void Show()
     {
         Open = true;
+        _waitRelease = true;
         var es = EventSystem.current;
         if (es != null) { _navWas = es.sendNavigationEvents; es.sendNavigationEvents = false; }
         LoadLocal(TabSubscribed);
@@ -232,7 +244,13 @@ internal static class WorkshopMenu
     private static void Query(int tab, uint page)
     {
         var t = _tabs[tab];
-        if (t.Pending != null) return;
+        if (t.Pending != null)
+        {
+            // A new search replaces one still running; anything else waits for the running one.
+            if (tab != TabSearch || t.Pending.Search == _search) return;
+            SteamFlat.Abandon(t.Pending);
+            t.Pending = null;
+        }
         t.Pending = SteamFlat.Start(RankOf(tab), page, tab == TabSearch ? _search : null);
         if (t.Pending == null) { Speech.Say(Strings.WsOffline); return; }
         t.Page = page;
@@ -248,7 +266,7 @@ internal static class WorkshopMenu
             if (q == null) continue;
             if (!SteamFlat.Poll(q))
             {
-                if (Time.unscaledTime - q.StartedAt > 20f) { t.Pending = null; if (tab == _tab) Speech.Say(Strings.WsOffline); }
+                if (Time.unscaledTime - q.StartedAt > 20f) { SteamFlat.Abandon(q); t.Pending = null; if (tab == _tab) Speech.Say(Strings.WsOffline); }
                 continue;
             }
             t.Pending = null;
@@ -264,7 +282,7 @@ internal static class WorkshopMenu
                 });
                 SteamFlat.PersonaName(it.Owner); // ask Steam for the name now so it is ready when read
             }
-            t.HasMore = q.Items.Count >= 50;
+            t.HasMore = q.Returned >= 50;
             if (tab != _tab) continue;
             if (t.Page > 1)
             {
@@ -286,6 +304,7 @@ internal static class WorkshopMenu
         _tab = (_tab + step + _tabs.Length) % _tabs.Length;
         _index = 0;
         _confirmUnsub = 0;
+        if (!Online(_tab)) LoadLocal(_tab); // so the tab line counts the levels as they are now
         Speech.Say(TabLine());
         EnterTab();
     }

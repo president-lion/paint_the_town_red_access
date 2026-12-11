@@ -44,6 +44,8 @@ internal static class MenuReader
         _nextTabScan = 0;
     }
 
+    private static float _nextHiddenCheck;
+
     public static void Tick()
     {
         TickTabs();
@@ -55,6 +57,14 @@ internal static class MenuReader
 
         var now = Time.unscaledTime;
         var id = sel.GetInstanceID();
+        // The pause menu keeps Resume selected (hidden) through play and selects it again on the
+        // next pause (PauseMenu.LateUpdate -> SelectFirstUIObject): same id, so it would be silent.
+        // Forget the last item while it is hidden, so the next showing is announced with its title.
+        if (id == _lastId && now >= _nextHiddenCheck)
+        {
+            _nextHiddenCheck = now + 0.25f;
+            if (!UiText.Visible(sel.transform)) { _lastId = 0; _lastContext = ""; return; }
+        }
         if (id != _lastId)
         {
             // Panels that are still faded out (the console user picker at startup) are skipped
@@ -107,7 +117,7 @@ internal static class MenuReader
     private static void ScanTabs(bool force)
     {
         var now = Time.unscaledTime;
-        if (!force && now < _nextTabScan) return;
+        if (!force && (now < _nextTabScan || Game.InPlay)) return; // no tabbed menus in play: skip the search
         _nextTabScan = now + 2f;
         _tabs.Clear();
         foreach (var t in UnityEngine.Object.FindObjectsOfType<TabMenu>()) if (t != null) _tabs.Add(t);
@@ -281,20 +291,48 @@ internal static class MenuReader
     }
 
     /// <summary>Place among the visible, interactable selectables that share the parent.</summary>
+    /// <summary>
+    /// Position among the visible rows of the item's list. A row is a child that is itself an
+    /// interactable Selectable (buttons, scrollers) or directly holds a Slider or Toggle (the
+    /// options' SettingSlider* rows hold their Slider one level down). For a slider the row is
+    /// its SettingSlider parent, so sliders get "3 of 13" like everything else.
+    /// </summary>
     private static (int, int) PositionOf(Transform t)
     {
-        var parent = t.parent;
-        if (parent == null) return (0, 0);
+        var row = t;
+        if (t.GetComponent<Slider>() != null && t.parent != null && t.parent.GetComponent<Selectable>() == null &&
+            t.parent.parent != null && CountRows(t.parent, null).count <= 1)
+            row = t.parent;
+        var list = row.parent;
+        if (list == null) return (0, 0);
+        return CountRows(list, row);
+    }
+
+    private static (int pos, int count) CountRows(Transform list, Transform row)
+    {
         int pos = 0, count = 0;
-        for (var i = 0; i < parent.childCount; i++)
+        for (var i = 0; i < list.childCount; i++)
         {
-            var c = parent.GetChild(i);
-            var s = c.GetComponent<Selectable>();
-            if (s == null || !s.IsInteractable() || !UiText.Visible(c)) continue;
+            var c = list.GetChild(i);
+            if (!IsRow(c) || !UiText.Visible(c)) continue;
             count++;
-            if (c == t) pos = count;
+            if (c == row) pos = count;
         }
         return (pos, count);
+    }
+
+    private static bool IsRow(Transform c)
+    {
+        var s = c.GetComponent<Selectable>();
+        if (s != null) return s.IsInteractable();
+        for (var j = 0; j < c.childCount; j++)
+        {
+            var k = c.GetChild(j);
+            var ks = k.GetComponent<Selectable>();
+            if (ks != null && ks.IsInteractable() && (k.GetComponent<Slider>() != null || k.GetComponent<Toggle>() != null))
+                return true;
+        }
+        return false;
     }
 
     // ---- which screen ---------------------------------------------------------------------

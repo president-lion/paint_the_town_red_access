@@ -37,7 +37,9 @@ internal static class ScreenWatch
 
         if ((_winLose == null || _arenaStats == null || _waveStats == null) && now >= _nextFind)
         {
-            _nextFind = now + 2f;
+            // Look often just after a load; after that rarely (arena panels never exist in a bar,
+            // and a failed FindObjectOfType walks every object).
+            _nextFind = now + (now - _quietUntil > 10f ? 10f : 2f);
             _winLose ??= UnityEngine.Object.FindObjectOfType<WinLoseUI>();
             _arenaStats ??= UnityEngine.Object.FindObjectOfType<ArenaStatsUI>();
             _waveStats ??= UnityEngine.Object.FindObjectOfType<EndOfArenaWaveStats>();

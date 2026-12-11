@@ -54,7 +54,7 @@ internal static class BrawlersBlunder
     {
         private static void Prefix(Arena __instance, ref Arena.Challenge challenge)
         {
-            if (!On || !NetworkManager.IsSinglePlayerOrHost) return;
+            if (!On || !NetworkManager.IsSinglePlayer) return; // clients would rebuild the real challenge from its index
             try
             {
                 var made = Build(__instance);
@@ -67,6 +67,32 @@ internal static class BrawlersBlunder
             catch (Exception ex) { Log.Error("Blunder", "could not build the challenge: " + ex); }
         }
     }
+
+    // The arena keeps CurrentChallengeIndex at the real challenge's number, so Arena.EndWave would
+    // credit Blunder's waves, time, leaderboard score and achievements to that real challenge
+    // (Stats.*ForChallenge*, StatsManager.UnlockAchievement, Arena.CheckArenaChallengeAchievements,
+    // all direct calls from EndWave). While Blunder runs, none of them may run.
+    private static bool SkipStat(string what)
+    {
+        if (!_running) return true;
+        Log.Info("Blunder", "kept out of the real stats: " + what);
+        return false;
+    }
+
+    [HarmonyPatch(typeof(Stats), nameof(Stats.SetProgressStatForChallengeIfImproved))]
+    private static class NoProgressStat { private static bool Prefix() => SkipStat("progress"); }
+
+    [HarmonyPatch(typeof(Stats), nameof(Stats.SetTimeStatForChallengeIfImproved))]
+    private static class NoTimeStat { private static bool Prefix() => SkipStat("time"); }
+
+    [HarmonyPatch(typeof(Stats), nameof(Stats.SetLeaderboardScoreForChallenge))]
+    private static class NoLeaderboard { private static bool Prefix() => SkipStat("leaderboard"); }
+
+    [HarmonyPatch(typeof(StatsManager), nameof(StatsManager.UnlockAchievement), typeof(string))]
+    private static class NoAchievement { private static bool Prefix() => SkipStat("achievement"); }
+
+    [HarmonyPatch(typeof(Arena), nameof(Arena.CheckArenaChallengeAchievements))]
+    private static class NoChallengeAchievements { private static bool Prefix() => SkipStat("arena achievements"); }
 
     /// <summary>Collects every enemy and weapon entry from the real challenges, then deals out ten fights.</summary>
     private static Arena.Challenge Build(Arena arena)

@@ -45,8 +45,8 @@ internal static class Speech
 
     private const int PrismOk = 0;
     private const int PrismAlreadyInitialized = 15;
-    private const ulong FeatureOutput = 1UL << 2;
-    private const ulong FeatureStop = 1UL << 3;
+    private const ulong FeatureOutput = 1UL << 5; // PRISM_BACKEND_SUPPORTS_OUTPUT
+    private const ulong FeatureStop = 1UL << 7;   // PRISM_BACKEND_SUPPORTS_STOP
 
     private static IntPtr _ctx, _backend;
     private static bool _useOutput, _canStop;

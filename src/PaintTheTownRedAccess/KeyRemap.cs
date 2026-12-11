@@ -13,23 +13,33 @@ namespace PaintTheTownRedAccess;
 /// </summary>
 internal static class KeyRemap
 {
-    private const int Attack = 2, Drop = 4, Block = 7;
+    private const int Attack = 2, Drop = 4, Throw = 5, Block = 7, Run = 10;
+    private static readonly KeyCode[] Keys = { KeyCode.G, KeyCode.T, KeyCode.X };
 
-    private static readonly Dictionary<int, KeyCode> Added = new()
+    /// <summary>
+    /// Which of the mod's keys stands in for this action. The game's "swap attack/throw" and
+    /// "swap block/run" options make WeaponAttack read attack from the Throw action and block
+    /// from Run (it picks the id from InputSystem.SwapAttackThrow / SwapBlockRun, disassembled),
+    /// so G and T follow the swap and keep meaning attack and block.
+    /// </summary>
+    private static bool TryKey(int actionID, out KeyCode key)
     {
-        [Attack] = KeyCode.G,
-        [Block] = KeyCode.T,
-        [Drop] = KeyCode.X,
-    };
+        var attack = InputSystem.SwapAttackThrow ? Throw : Attack;
+        var block = InputSystem.SwapBlockRun ? Run : Block;
+        key = actionID == attack ? KeyCode.G : actionID == block ? KeyCode.T : actionID == Drop ? KeyCode.X : KeyCode.None;
+        return key != KeyCode.None;
+    }
 
     private static readonly Dictionary<KeyCode, float> _downAt = new();
 
-    private static bool Active => Settings.KeyRemap && PTTRPlayer.CanControl && !ButtonMenu.BlockingInput;
+    // The game's own gate too: with a popup up, GetButton* return false and must stay false.
+    private static bool Active => Settings.KeyRemap && PTTRPlayer.CanControl && !Game.ModMenuBlocking &&
+                                  !InputSystem.IsPopupPreventingInput();
 
     /// <summary>Records when the added keys went down, for GetButtonTimePressed.</summary>
     public static void Tick()
     {
-        foreach (var key in Added.Values)
+        foreach (var key in Keys)
         {
             if (Input.GetKeyDown(key)) _downAt[key] = Time.time;
             else if (!Input.GetKey(key)) _downAt.Remove(key);
@@ -43,7 +53,7 @@ internal static class KeyRemap
         {
             if (!Active) return;
             if (actionID == Drop && Input.GetKey(KeyCode.G)) __result = false;
-            if (Added.TryGetValue(actionID, out var key) && Input.GetKey(key)) __result = true;
+            if (TryKey(actionID, out var key) && Input.GetKey(key)) __result = true;
         }
     }
 
@@ -54,7 +64,7 @@ internal static class KeyRemap
         {
             if (!Active) return;
             if (actionID == Drop && Input.GetKeyDown(KeyCode.G)) __result = false;
-            if (Added.TryGetValue(actionID, out var key) && Input.GetKeyDown(key)) __result = true;
+            if (TryKey(actionID, out var key) && Input.GetKeyDown(key)) __result = true;
         }
     }
 
@@ -65,7 +75,7 @@ internal static class KeyRemap
         {
             if (!Active) return;
             if (actionID == Drop && Input.GetKeyUp(KeyCode.G)) __result = false;
-            if (Added.TryGetValue(actionID, out var key) && Input.GetKeyUp(key)) __result = true;
+            if (TryKey(actionID, out var key) && Input.GetKeyUp(key)) __result = true;
         }
     }
 
@@ -75,7 +85,7 @@ internal static class KeyRemap
         private static void Postfix(int actionID, ref float __result)
         {
             if (!Active || __result > 0f) return;
-            if (Added.TryGetValue(actionID, out var key) && _downAt.TryGetValue(key, out var at))
+            if (TryKey(actionID, out var key) && _downAt.TryGetValue(key, out var at))
                 __result = Time.time - at;
         }
     }

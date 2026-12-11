@@ -47,7 +47,11 @@ internal static class EnemyRadar
     }
 
     public static bool Hostile(Enemy e) =>
-        e.IsFightingPlayer() || e.playerRelation == Enemy.PlayerRelation.Angry;
+        e.IsFightingPlayer() || e.CurrentPlayerRelation == Enemy.PlayerRelation.Angry;
+
+    // The game's own getter: enemies with a faction take their relation from
+    // CharacterManager.FactionRelations; the playerRelation field is only used without one
+    // (get_CurrentPlayerRelation, disassembled). Reading the field made every bar patron "angry".
 
     public static void Tick()
     {
@@ -58,12 +62,13 @@ internal static class EnemyRadar
         var range = Settings.RadarRange;
         var now = Time.unscaledTime;
         _seen.Clear();
+        if (_tracks.Count > 256) _tracks.Clear(); // long Beneath runs: forget enemies long gone
         int angry = 0, neutral = 0, friendly = 0;
         for (var i = 0; i < list.Count; i++)
         {
             var e = list[i];
             if (e == null || !e.isActiveAndEnabled || e.IsDead()) continue;
-            var rel = e.playerRelation;
+            var rel = e.CurrentPlayerRelation;
             if (rel == Enemy.PlayerRelation.Angry) angry++;
             else if (rel == Enemy.PlayerRelation.Neutral) neutral++;
             else friendly++;
@@ -81,6 +86,7 @@ internal static class EnemyRadar
             Log.Info("Radar", $"enemies {list.Count}: angry {angry}, neutral {neutral}, friendly {friendly}; in range {_seen.Count}");
         }
 
+        var voices = 0; // only standing enemies use up the voices
         for (var i = 0; i < _seen.Count; i++)
         {
             var s = _seen[i];
@@ -93,7 +99,7 @@ internal static class EnemyRadar
             if (attacking && !t.WasAttacking) Cues.Play(Cues.Cue.Attack, place);
             t.WasAttacking = attacking;
 
-            if (i >= MaxVoices || s.Enemy.IsDown() || now < t.NextPing) continue;
+            if (s.Enemy.IsDown() || voices++ >= MaxVoices || now < t.NextPing) continue;
             t.NextPing = now + Spatial.PingInterval(s.Dist, range);
             Cues.Play(Cues.Cue.Enemy, place);
         }

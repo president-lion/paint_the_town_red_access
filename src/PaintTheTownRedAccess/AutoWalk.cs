@@ -57,6 +57,9 @@ internal static class AutoWalk
     private static bool _pushed;             // walking forward during the current sample
     private static int _blockedSamples;
     private static int _jumpFrom = -1;
+    private static Vector3 _steer;
+    private static float _nextSteer;
+    private const float SteerEvery = 0.1f;     // re-pick the steer point 10 times a second (physics casts)
     private static float _radius = -1f;
 
     public static bool Walking => _target != null;
@@ -93,6 +96,8 @@ internal static class AutoWalk
         _samplePos = p.transform.position;
         _sampleAt = Time.time;
         _blockedSamples = 0;
+        _nextSteer = 0f;
+        _jumpFrom = -1;
         var d = Flat(sel.position - p.transform.position).magnitude;
         Log.Info("Walk", $"to '{sel.gameObject.name}' {d:0.0} m, body radius {Radius():0.00}");
         Speech.Say(string.Format(Strings.WalkingTo, _name, Spatial.Distance(d)));
@@ -110,25 +115,27 @@ internal static class AutoWalk
     {
         _forward = _strafe = 0f;
         if (_target == null) return;
-        if (!Game.InPlay) { Stop(); return; }
+        var p = Game.Player;
+        if (p == null || p.IsDead()) { Stop(); return; }
+        // Paused, a cutscene, knocked out of control, or a mod menu open: hold still and wait.
+        if (!Game.InPlay || Game.ModMenuBlocking) { Freeze(p); return; }
         foreach (var k in CancelKeys)
             if (Input.GetKeyDown(k)) { Log.Info("Walk", $"cancelled by {k}"); Stop(); Speech.Say(Strings.WalkOff); return; }
-        if (_target == null || !_target.gameObject.activeInHierarchy)
+        if (_target == null || !_target.gameObject.activeInHierarchy || Taken(_target))
         {
             var gone = _name;
             Stop();
             Speech.Say(string.Format(Strings.Gone, gone));
             return;
         }
-        var p = Game.Player;
         var view = Game.View;
-        if (p == null || view == null) return;
+        if (view == null) return;
         var now = Time.unscaledTime;
-        if (!PTTRPlayer.CanControl) { _progressAt = now; _sampleAt = Time.time; _samplePos = p.transform.position; return; }
 
         var from = p.transform.position;
+        var feet = Game.Feet(from);
         var straight = Flat(_target.position - from).magnitude;
-        if (straight < ArriveDistance)
+        if (straight < ArriveDistance && Mathf.Abs(_target.position.y - feet.y) < 2.2f)
         {
             Face(p, view, _target.position, 1000f);
             var name = _name;
@@ -139,12 +146,20 @@ internal static class AutoWalk
             return;
         }
 
-        var steer = PathGuide.Steer(from, _target.position, Radius());
-        var route = PathGuide.Remaining > 0 ? PathGuide.Remaining : straight;
-        if (route < _best - 0.5f) { _best = route; _progressAt = now; _recoveries = 0; }
+        if (now >= _nextSteer)
+        {
+            _nextSteer = now + SteerEvery;
+            _steer = PathGuide.Steer(from, _target.position, Radius());
+        }
+        var steer = _steer;
+        // Progress is measured along the walkable route only (or straight, in a level with no
+        // graph): while a replan is pending the straight line would look like fake progress.
+        var havePath = PathGuide.Remaining > 0;
+        var route = havePath ? PathGuide.Remaining : straight;
+        if ((havePath || PathGuide.NoGraph) && route < _best - 0.5f) { _best = route; _progressAt = now; _recoveries = 0; }
         else if (now - _progressAt > GiveUpAfter) { GiveUp($"no progress for {GiveUpAfter} s", route, straight); return; }
 
-        var aim = Flat(steer - from).sqrMagnitude < 0.25f ? _target.position : steer;
+        var aim = !havePath && Flat(steer - from).sqrMagnitude < 0.25f ? _target.position : steer;
         var off = Face(p, view, aim, TurnRate * Time.deltaTime);
         var fwd = Flat(view.forward).normalized;
         var right = new Vector3(fwd.z, 0f, -fwd.x);
@@ -159,14 +174,14 @@ internal static class AutoWalk
             case Mode.Side:
                 _forward = 0.6f;
                 _strafe = _side;
-                if (Time.time >= _modeUntil) { _mode = Mode.Walk; PathGuide.Reset(); }
+                if (Time.time >= _modeUntil) { _mode = Mode.Walk; PathGuide.Replan(); _nextSteer = 0f; }
                 break;
             default:
                 if (Mathf.Abs(off) <= WalkCone)
                 {
                     _forward = 1f;
                     // Wall slide: something solid right ahead, ease off toward the open side.
-                    if (Blocked(from, fwd, SlideLook)) _strafe = OpenSide(from, fwd, right) * 0.8f;
+                    if (Blocked(feet, fwd, SlideLook)) _strafe = OpenSide(feet, fwd, right) * 0.8f;
                 }
                 break;
         }
@@ -215,7 +230,8 @@ internal static class AutoWalk
         var view = Game.View;
         var fwd = Flat(view.forward).normalized;
         var right = new Vector3(fwd.z, 0f, -fwd.x);
-        var open = OpenSide(p.transform.position, fwd, right);
+        var feet = Game.Feet(p.transform.position);
+        var open = OpenSide(feet, fwd, right);
         Cues.Play2D(Cues.Cue.Bump);
         if (_recoveries % 2 == 1)
         {
@@ -230,12 +246,33 @@ internal static class AutoWalk
         {
             // Still stuck: back off and go round the other way (or the open way, if clearly better).
             _side = -_side;
-            if (Mathf.Abs(Free(p.transform.position, right * open, 3f) - Free(p.transform.position, -right * open, 3f)) > 1f) _side = open;
+            if (Mathf.Abs(Free(feet, right * open, 3f) - Free(feet, -right * open, 3f)) > 1f) _side = open;
             _mode = Mode.Back;
             _modeUntil = Time.time + 0.5f;
             Log.Info("Walk", $"blocked, recovery {_recoveries}: back off and step {(_side > 0 ? "right" : "left")}");
         }
-        PathGuide.Reset();
+        PathGuide.Replan();
+        _nextSteer = 0f;
+    }
+
+    /// <summary>Holds still while control is away, without counting the wait as being stuck.</summary>
+    private static void Freeze(PTTRPlayer p)
+    {
+        _progressAt = Time.unscaledTime;
+        _sampleAt = Time.time;
+        _samplePos = p.transform.position;
+        _pushed = false;
+        _blockedSamples = 0;
+        _jumpFrom = -1;
+    }
+
+    /// <summary>A weapon someone picked up, or an enemy that died: nothing left to walk to.</summary>
+    private static bool Taken(Transform t)
+    {
+        var w = t.GetComponent<Weapon>();
+        if (w != null && (w.held || w.hasBroken)) return true;
+        var e = t.GetComponent<Enemy>();
+        return e != null && e.IsDead();
     }
 
     private static void GiveUp(string why, float route, float straight)
@@ -257,7 +294,8 @@ internal static class AutoWalk
 
     private static bool Blocked(Vector3 feet, Vector3 dir, float dist) => Free(feet, dir, dist) < dist;
 
-    /// <summary>Free distance along <paramref name="dir"/> for the body, the nearer of knee and chest height.</summary>
+    /// <summary>Free distance along <paramref name="dir"/> for the body, the nearer of knee and chest
+    /// height above <paramref name="feet"/> (the floor, from Game.Feet).</summary>
     private static float Free(Vector3 feet, Vector3 dir, float max)
     {
         var rad = Radius() * 0.9f;
@@ -312,7 +350,7 @@ internal static class AutoWalk
 
         private static void Postfix(int actionID, ref float __result)
         {
-            if (_target == null || ButtonMenu.BlockingInput) return;
+            if (_target == null || Game.ModMenuBlocking) return;
             if (actionID == MoveForward)
             {
                 __result = _forward;
@@ -322,16 +360,17 @@ internal static class AutoWalk
         }
     }
 
-    /// <summary>Jump for this frame and the next (whichever the controller's Update reads after the mod's tick).</summary>
+    /// <summary>One jump press, on the first read this frame or the next (the controller's Update may run before or after the mod's tick).</summary>
     [HarmonyPatch(typeof(InputSystem), nameof(InputSystem.GetButtonDown))]
     private static class JumpPress
     {
         private static void Postfix(int actionID, ref bool __result)
         {
-            if (actionID != Jump || _target == null || _jumpFrom < 0) return;
-            var f = Time.frameCount;
-            if (f > _jumpFrom + 1) { _jumpFrom = -1; return; }
-            if (f >= _jumpFrom) __result = true;
+            if (actionID != Jump || _target == null || _jumpFrom < 0 || Game.ModMenuBlocking) return;
+            if (Time.frameCount > _jumpFrom + 1) { _jumpFrom = -1; return; } // nobody read it: drop it
+            if (Time.frameCount < _jumpFrom) return;
+            __result = true;
+            _jumpFrom = -1; // one press only (a second would re-arm the controller's jump buffer)
         }
     }
 }

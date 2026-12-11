@@ -11,33 +11,50 @@ namespace PaintTheTownRedAccess;
 /// pointing straight through them.
 ///
 /// A path is requested with ABPath.Construct + AstarPath.StartPath (BlockUntilCalculated is
-/// stripped), polled with IsDone, and vectorPath copied out. Every tick the steer point is
-/// the farthest path point within 10 m that the player can see at chest height, so the beacon
-/// jumps corner to corner. With no graph or a failed path it falls back to the target itself.
+/// stripped), polled with IsDone, and vectorPath copied out. The old path is kept until a new
+/// one arrives, so a replan never leaves a gap. Progress along the path only moves forward
+/// (a small window from the last nearest point), so a U-shaped route past a thin wall cannot
+/// jump to the far leg. The steer point is the farthest of the next few path points within
+/// 10 m that can be seen from the player; with none visible it is the first point at least
+/// 1 m further along the path - never the target through a wall. Heights are measured from
+/// the floor (Game.Feet), not the player transform (which is ~1 m up).
+/// With no graph or a failed path it falls back to the target itself.
 /// </summary>
 internal static class PathGuide
 {
-    private const float Replan = 0.6f;
+    private const float ReplanEvery = 0.6f;
     private const float MaxSteer = 10f;
     private const float ChestHeight = 1.2f;
-    private const float KneeHeight = 0.65f; // above the controller step height, so steps and sills do not count
+    private const float KneeHeight = 0.65f;  // above the controller step height, so steps and sills do not count
+    private const int MaxCandidates = 8;     // visibility tests per steer, farthest first
+    private const int Window = 8;            // how far ahead along the path "nearest" may move per steer
 
     private static readonly List<Vector3> _points = new();
     private static ABPath _pending;
     private static float _nextPlan;
     private static Vector3 _goal;
-    private static int _logged;
+    private static int _nearest;
+    private static int _logged, _loggedErr;
 
     /// <summary>Total walking distance left along the current path, or -1 when there is none.</summary>
     public static float Remaining { get; private set; } = -1f;
+
+    /// <summary>The level has no A* graph: straight-line distance is all there is.</summary>
+    public static bool NoGraph => AstarPath.active == null;
+
+    public static void OnSceneLoaded() { Reset(); _logged = _loggedErr = 0; }
 
     public static void Reset()
     {
         _points.Clear();
         _pending = null;
         _nextPlan = 0f;
+        _nearest = 0;
         Remaining = -1f;
     }
+
+    /// <summary>Asks for a fresh path now, keeping the current one until it arrives.</summary>
+    public static void Replan() => _nextPlan = 0f;
 
     /// <summary>The point to head for now to reach <paramref name="goal"/>.</summary>
     /// <param name="clearance">0 for a thin sight line (the beacon); the body radius for auto-walk,
@@ -48,23 +65,40 @@ internal static class PathGuide
         Poll(from, goal);
         if (_points.Count < 2) { Remaining = -1f; return goal; }
 
-        // Drop points already passed: the nearest point and everything before it.
-        var nearest = 0;
+        var feet = Game.Feet(from);
+        // Nearest point, searched forward from the last one (and a little back), at the same floor.
+        var lo = Math.Max(0, _nearest - 2);
+        var hi = Math.Min(_points.Count - 1, _nearest + Window);
+        var nearest = _nearest;
         var best = float.MaxValue;
-        for (var i = 0; i < _points.Count; i++)
+        for (var i = lo; i <= hi; i++)
         {
+            if (Mathf.Abs(_points[i].y - feet.y) > 1.5f) continue;
             var d = Flat(_points[i] - from).sqrMagnitude;
             if (d < best) { best = d; nearest = i; }
         }
+        _nearest = nearest;
 
-        var steer = _points[Math.Min(nearest + 1, _points.Count - 1)];
-        var chest = from + Vector3.up * ChestHeight;
-        for (var i = _points.Count - 1; i > nearest; i--)
+        // Fallback: the first point at least 1 m further along the path.
+        var along = 0f;
+        var fallback = _points.Count - 1;
+        for (var i = nearest + 1; i < _points.Count; i++)
+        {
+            along += Flat(_points[i] - _points[i - 1]).magnitude;
+            if (along >= 1f) { fallback = i; break; }
+        }
+        var steer = _points[fallback];
+
+        var chest = feet + Vector3.up * ChestHeight;
+        var knee = feet + Vector3.up * KneeHeight;
+        var tried = 0;
+        for (var i = _points.Count - 1; i > nearest && tried < MaxCandidates; i--)
         {
             var p = _points[i];
             if (Flat(p - from).magnitude > MaxSteer) continue;
+            tried++;
             if (!CanSee(chest, p + Vector3.up * ChestHeight, clearance)) continue;
-            if (clearance > 0f && !CanSee(from + Vector3.up * KneeHeight, p + Vector3.up * KneeHeight, clearance)) continue;
+            if (clearance > 0f && !CanSee(knee, p + Vector3.up * KneeHeight, clearance)) continue;
             steer = p;
             break;
         }
@@ -84,22 +118,24 @@ internal static class PathGuide
             _pending = null;
             if (done.error)
             {
-                if (_logged++ < 10) Log.Info("Path", "no path: " + done.errorLog);
+                if (_loggedErr++ < 10) Log.Info("Path", "no path: " + done.errorLog);
                 _points.Clear();
+                _nearest = 0;
                 return;
             }
             _points.Clear();
+            _nearest = 0;
             var vp = done.vectorPath;
             if (vp != null) for (var i = 0; i < vp.Count; i++) _points.Add(vp[i]);
-            if (_logged++ < 10) Log.Info("Path", $"{_points.Count} points from {from} to {goal}");
+            if (_logged++ < 20) Log.Info("Path", $"{_points.Count} points from {from} to {goal}");
             return;
         }
         var now = Time.unscaledTime;
         if (now < _nextPlan) return;
-        _nextPlan = now + Replan;
+        _nextPlan = now + ReplanEvery;
         if (AstarPath.active == null)
         {
-            if (_logged++ < 3) Log.Info("Path", "no A* graph in this level");
+            if (_loggedErr++ < 3) Log.Info("Path", "no A* graph in this level");
             return;
         }
         var path = ABPath.Construct(from, goal, null);

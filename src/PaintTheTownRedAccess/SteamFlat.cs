@@ -51,6 +51,8 @@ internal static class SteamFlat
         public ulong Handle, Call;
         public bool Done, Failed;
         public List<Item> Items = new();
+        public int Returned;   // results Steam returned, including ones skipped as not OK
+        public string Search;  // the search text this query ran with
         public float StartedAt;
     }
 
@@ -68,7 +70,17 @@ internal static class SteamFlat
         var call = SteamAPI_ISteamUGC_SendQueryUGCRequest(ugc, h);
         Log.Info("Workshop", $"query rank={rank} page={page} search='{search}' handle={h} call={call}");
         if (call == 0) { SteamAPI_ISteamUGC_ReleaseQueryUGCRequest(ugc, h); return null; }
-        return new Query { Handle = h, Call = call, StartedAt = UnityEngine.Time.unscaledTime };
+        return new Query { Handle = h, Call = call, Search = search, StartedAt = UnityEngine.Time.unscaledTime };
+    }
+
+    /// <summary>Gives up on a query (timed out or replaced): frees its handle so it does not leak.</summary>
+    public static void Abandon(Query q)
+    {
+        if (q == null || q.Done) return;
+        q.Done = true;
+        var ugc = SteamAPI_SteamUGC_v015();
+        if (ugc != IntPtr.Zero) SteamAPI_ISteamUGC_ReleaseQueryUGCRequest(ugc, q.Handle);
+        Log.Info("Workshop", $"query {q.Handle} abandoned");
     }
 
     /// <summary>Checks a query; once Steam has answered, reads its results and frees it. True when done.</summary>
@@ -102,6 +114,7 @@ internal static class SteamFlat
             for (uint i = 0; i < 50; i++)
             {
                 if (!SteamAPI_ISteamUGC_GetQueryUGCResult(ugc, q.Handle, i, buf)) break;
+                q.Returned++;
                 if (Marshal.ReadInt32(buf, OffResult) != 1) continue; // k_EResultOK
                 var it = new Item
                 {

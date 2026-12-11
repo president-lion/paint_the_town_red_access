@@ -35,20 +35,27 @@ internal static class Fmod
 
     private static IntPtr _system;
     private static bool _failed;
+    private static float _retryAt;
 
     public static bool Ready
     {
         get
         {
             if (_system != IntPtr.Zero) return true;
-            if (_failed) return false;
+            if (_failed && UnityEngine.Time.unscaledTime < _retryAt) return false;
             try
             {
                 if (!Il2CppFMODUnity.RuntimeManager.IsInitialized) return false;
                 _system = Il2CppFMODUnity.RuntimeManager.CoreSystem.handle;
                 if (_system != IntPtr.Zero) Log.Info("Fmod", $"core system 0x{_system.ToInt64():X}");
             }
-            catch (Exception ex) { _failed = true; Log.Error("Fmod", "no FMOD core system: " + ex.Message); }
+            catch (Exception ex)
+            {
+                // Try again in a few seconds rather than staying silent for the whole session.
+                if (!_failed) Log.Error("Fmod", "no FMOD core system: " + ex.Message);
+                _failed = true;
+                _retryAt = UnityEngine.Time.unscaledTime + 5f;
+            }
             return _system != IntPtr.Zero;
         }
     }
