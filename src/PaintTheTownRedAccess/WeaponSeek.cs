@@ -211,6 +211,13 @@ internal static class WeaponSeek
             {
                 var gap = o.Weapon.transform.position - pts[^1];
                 walk = Mathf.Max(o.Straight, Route.Length(pts) + Flat(gap).magnitude);
+                // Under the floor the route ends on (you stand about 1 m above it): no way down to it.
+                if (gap.y < 1f - TakeHeight)
+                {
+                    Log.Info("Seek", $"'{o.Weapon.gameObject.name}' lies {-gap.y:0.0} m under the end of its route, skipping it");
+                    _unreachable.Add(o.Weapon.Pointer);
+                    continue;
+                }
                 // Too far from, or too high above, the closest floor you can walk to.
                 if (Flat(gap).magnitude > Reach || gap.y > 1f + TakeHeight + JumpHeight()) walk += NoRoute;
             }

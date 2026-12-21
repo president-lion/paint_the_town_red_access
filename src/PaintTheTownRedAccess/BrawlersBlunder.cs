@@ -29,6 +29,13 @@ internal static class BrawlersBlunder
         Arena.ChallengeEnemy.Type.Pirate, Arena.ChallengeEnemy.Type.Chef, Arena.ChallengeEnemy.Type.Cook,
     };
 
+    /// <summary>
+    /// The type is only the clothes; enemyType is the body that is spawned (log: BossNecromancer, CrystalCrab), and monsters and
+    /// Beneath bosses often keep an ordinary person's type.
+    /// </summary>
+    private static bool IsOrdinary(Arena.ChallengeEnemy e) =>
+        Ordinary.Contains(e.type) && e.enemyType == Enemy.Type.Normal && e.bodyType == Enemy.BodyType.Normal;
+
     private static readonly System.Random _rnd = new();
     private static readonly List<WeaponInfo> _weaponPool = new();
     private static bool _running;
@@ -111,7 +118,7 @@ internal static class BrawlersBlunder
                     if (fight == null) continue;
                     if (fight.enemies != null)
                         foreach (var e in fight.enemies)
-                            if (e != null && Ordinary.Contains(e.type)) enemies.Add(e);
+                            if (e != null && IsOrdinary(e)) enemies.Add(e);
                     if (fight.weapons != null)
                         foreach (var w in fight.weapons)
                             if (w != null && w.weaponInfo != null) weapons.Add(w.weaponInfo);
