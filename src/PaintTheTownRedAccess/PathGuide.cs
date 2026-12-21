@@ -147,8 +147,8 @@ internal static class PathGuide
     {
         var d = b - a;
         var hits = radius > 0f
-            ? Physics.SphereCastAll(a, radius, d.normalized, d.magnitude, ~0, QueryTriggerInteraction.Ignore)
-            : Physics.RaycastAll(a, d.normalized, d.magnitude, ~0, QueryTriggerInteraction.Ignore);
+            ? Physics.SphereCastAll(a, radius, d.normalized, d.magnitude, DangerProbe.SolidMask, QueryTriggerInteraction.Ignore)
+            : Physics.RaycastAll(a, d.normalized, d.magnitude, DangerProbe.SolidMask, QueryTriggerInteraction.Ignore);
         if (hits == null) return true;
         foreach (var h in hits)
         {

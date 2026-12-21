@@ -199,7 +199,7 @@ internal static class PathSounds
     /// <summary>Height of the highest solid surface below a point, float.MinValue for none.</summary>
     private static float FloorBelow(Vector3 from, float depth)
     {
-        var hits = Physics.RaycastAll(from, Vector3.down, depth, ~0, QueryTriggerInteraction.Ignore);
+        var hits = Physics.RaycastAll(from, Vector3.down, depth, DangerProbe.SolidMask, QueryTriggerInteraction.Ignore);
         var best = float.MinValue;
         if (hits == null) return best;
         foreach (var h in hits)
@@ -217,7 +217,7 @@ internal static class PathSounds
     }
 
     /// <summary>Someone on their feet within FightRange is after the player (checked five times a second).</summary>
-    private static bool InFight(PTTRPlayer p, float now)
+    internal static bool InFight(PTTRPlayer p, float now)
     {
         if (now < _fightAt) return _fighting;
         _fightAt = now + 0.2f;

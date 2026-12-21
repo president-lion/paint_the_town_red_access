@@ -6,7 +6,7 @@ namespace PaintTheTownRedAccess;
 /// <summary>
 /// The object scanner, on the Setsuna / Stardew Access keys:
 ///   PageUp / PageDown        previous / next thing, nearest first
-///   Ctrl+PageUp / PageDown   previous / next category (everything, enemies, weapons, items, exits, buttons)
+///   Ctrl+PageUp / PageDown   previous / next category (everything, enemies, weapons, items, exits, buttons, places)
 ///   Home                     where the selected thing is now
 ///   End                      beacon on/off: a sound from the selected thing until you reach it
 /// Directions are relative to where you face ("ahead left"), distances in metres.
@@ -14,7 +14,7 @@ namespace PaintTheTownRedAccess;
 /// </summary>
 internal static class Scanner
 {
-    private enum Kind { Enemy, Weapon, Item, Exit, Button }
+    private enum Kind { Enemy, Weapon, Item, Exit, Button, Place }
 
     private sealed class Target
     {
@@ -26,7 +26,7 @@ internal static class Scanner
 
     // Category 0 = everything, then one per Kind.
     private static readonly string[] Categories =
-        { Strings.CatAll, Strings.CatEnemies, Strings.CatWeapons, Strings.CatItems, Strings.CatExits, Strings.CatButtons };
+        { Strings.CatAll, Strings.CatEnemies, Strings.CatWeapons, Strings.CatItems, Strings.CatExits, Strings.CatButtons, Strings.CatPlaces };
 
     private const float MaxRange = 150f;
     private const float ArriveDistance = 1.5f;
@@ -183,6 +183,10 @@ internal static class Scanner
             foreach (var b in UnityEngine.Object.FindObjectsOfType<WorldButton>())
                 if (b != null && b.gameObject.activeInHierarchy)
                     Add(list, Kind.Button, b.transform, ButtonName(b), b.gameObject.name);
+
+        // Rooms and areas have a category of their own and stay out of "everything".
+        if (want == Kind.Place)
+            foreach (var (spot, name) in Places.Spots()) Add(list, Kind.Place, spot, name, name);
 
         list.Sort((a, b) => a.Dist.CompareTo(b.Dist));
         Number(list);

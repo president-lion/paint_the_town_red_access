@@ -28,6 +28,14 @@ internal static class DangerProbe
     private const float RayLength = 12f;
     private const float Interval = 0.12f;
 
+    /// <summary>
+    /// The layers that stop the player's body: the Characters row (9) of the game's collision matrix,
+    /// read from globalgamemanagers. Others look like ground or walls to a ray but the player passes
+    /// through them: SoundSurface boxes (footstep sounds) reach out over Pirate Cove's open sea, and
+    /// invisible blocks for enemy paths stand in rooms.
+    /// </summary>
+    public const int SolidMask = unchecked((int)3375631305u);
+
     private static readonly HashSet<IntPtr> _killColliders = new();
     private static bool _scanned;
     private static float _nextProbe;
@@ -43,6 +51,16 @@ internal static class DangerProbe
         _logged = 0;
         _diag = 0;
         _lastWhat = null;
+    }
+
+    /// <summary>This level has something that kills on touch.</summary>
+    public static bool HasWater
+    {
+        get
+        {
+            if (!_scanned) Scan();
+            return _killColliders.Count > 0;
+        }
     }
 
     /// <summary>Collects the kill zones' colliders once the level is playable.</summary>
@@ -169,7 +187,7 @@ internal static class DangerProbe
     /// <summary>Distance to the first wall at chest height in this direction, or more than the range.</summary>
     private static float WallDistance(Vector3 chest, Vector3 dir)
     {
-        var hits = Physics.RaycastAll(chest, dir, Range + 0.5f, ~0, QueryTriggerInteraction.Ignore);
+        var hits = Physics.RaycastAll(chest, dir, Range + 0.5f, SolidMask, QueryTriggerInteraction.Ignore);
         var first = float.MaxValue;
         if (hits != null)
             foreach (var h in hits)
@@ -191,14 +209,16 @@ internal static class DangerProbe
         return what;
     }
 
-    /// <summary>Static level geometry: not a trigger, a kill zone, a loose prop or a person.</summary>
+    /// <summary>Static level geometry the player cannot pass: not a trigger, a kill zone, a loose prop or a person.</summary>
     public static bool IsSolid(Collider c)
     {
-        if (c == null || c.isTrigger || _killColliders.Contains(c.Pointer)) return false;
+        if (c == null || c.isTrigger || !OnSolidLayer(c) || _killColliders.Contains(c.Pointer)) return false;
         var rb = c.attachedRigidbody;
         if (rb != null && !rb.isKinematic) return false;
         return c.GetComponentInParent<Enemy>() == null && c.GetComponentInParent<PTTRPlayer>() == null;
     }
+
+    public static bool OnSolidLayer(Collider c) => (SolidMask & (1 << c.gameObject.layer)) != 0;
 
     /// <summary>What is below this point: "water" for a kill zone, "drop" for no ground, or null when safe.</summary>
     private static string Probe(Vector3 from, float feetY)

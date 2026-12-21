@@ -18,6 +18,8 @@
     <Compile Include="..\..\src\PaintTheTownRedAccess\ReachBook.cs" Link="Linked\ReachBook.cs" />
     <Compile Include="..\..\src\PaintTheTownRedAccess\WayFinder.cs" Link="Linked\WayFinder.cs" />
     <Compile Include="..\..\src\PaintTheTownRedAccess\WavSynth.cs" Link="Linked\WavSynth.cs" />
+    <Compile Include="../../src/PaintTheTownRedAccess/MapData.cs" Link="Linked/MapData.cs" />
+    <Compile Include="../../src/PaintTheTownRedAccess/MapData.Levels.cs" Link="Linked/MapData.Levels.cs" />
   </ItemGroup>
 
   <ItemGroup>

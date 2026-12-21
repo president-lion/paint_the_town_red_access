@@ -28,7 +28,10 @@ internal static class Cues
         Cue.Reach => WavSynth.Tone(1500, 1500, 0.04f, WavSynth.Wave.Sine, 6f),
         Cue.Beacon => WavSynth.Tone(1320, 1320, 0.05f, WavSynth.Wave.Sine, 5f),
         Cue.Arrive => WavSynth.Concat(WavSynth.Tone(660, 660, 0.08f), WavSynth.Tone(990, 990, 0.12f)),
-        Cue.Edge => WavSynth.Tone(180, 140, 0.05f, WavSynth.Wave.Noise, 8f),
+        // You are about to walk into deadly water (WaterGuard): three fast falling notes.
+        Cue.Edge => WavSynth.Concat(WavSynth.Tone(1000, 850, 0.05f, WavSynth.Wave.Square, 3f),
+                                    WavSynth.Tone(750, 640, 0.05f, WavSynth.Wave.Square, 3f),
+                                    WavSynth.Tone(560, 480, 0.05f, WavSynth.Wave.Square, 3f)),
         // An arena trap nearby: a low pulsing buzz (TrapWarning).
         Cue.Trap => WavSynth.Buzz(110f, 6f, 1f),
         // A weapon falling from the sky (BrawlersBlunder): a falling whistle.

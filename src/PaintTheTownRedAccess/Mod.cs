@@ -62,6 +62,10 @@ public sealed class Mod : MelonMod
 
         try { DangerProbe.Tick(); }
         catch (Exception ex) { Log.Once("DangerProbe", ex); }
+        try { WaterGuard.Tick(); }
+        catch (Exception ex) { Log.Once("WaterGuard", ex); }
+        try { Places.Tick(); }
+        catch (Exception ex) { Log.Once("Places", ex); }
         try { BrawlersBlunder.Tick(); }
         catch (Exception ex) { Log.Once("BrawlersBlunder", ex); }
         try { WallBump.Tick(); }
@@ -108,6 +112,8 @@ public sealed class Mod : MelonMod
         Reset("EnemyRadar", EnemyRadar.OnSceneLoaded);
         Reset("Scanner", Scanner.OnSceneLoaded);
         Reset("DangerProbe", DangerProbe.OnSceneLoaded);
+        Reset("WaterGuard", WaterGuard.OnSceneLoaded);
+        Reset("Places", Places.OnSceneLoaded);
         Reset("TrapWarning", TrapWarning.OnSceneLoaded);
         Reset("WeaponSeek", WeaponSeek.OnSceneLoaded);
         Reset("PathGuide", PathGuide.OnSceneLoaded);

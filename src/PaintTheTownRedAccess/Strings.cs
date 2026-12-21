@@ -46,6 +46,7 @@ internal static class Strings
     public const string CatItems = "items";
     public const string CatExits = "exits and doors";
     public const string CatButtons = "buttons";
+    public const string CatPlaces = "places";
     public const string Button = "button";
     public const string On = "on";
     public const string Off = "off";
@@ -118,6 +119,7 @@ internal static class Strings
     }
 
     public const string OpenWays = "open: {0}";
+    public const string LeadsTo = "to {0}";
     public const string Unexplored = "unexplored";
     // Fixed compass directions, by Spatial.Point.
     public static readonly string[] CompassPoints =

@@ -91,7 +91,7 @@ internal static class PickupAssist
         var d = t.position - eye;
         var len = d.magnitude;
         if (len < 0.05f) return true;
-        var hits = Physics.RaycastAll(eye, d / len, len, ~0, QueryTriggerInteraction.Ignore);
+        var hits = Physics.RaycastAll(eye, d / len, len, DangerProbe.SolidMask, QueryTriggerInteraction.Ignore);
         if (hits == null) return true;
         foreach (var h in hits)
         {

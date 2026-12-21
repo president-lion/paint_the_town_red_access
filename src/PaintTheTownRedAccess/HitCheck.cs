@@ -66,7 +66,7 @@ internal static class HitCheck
             {
                 if (dist < bestDist) { bestDist = dist; best = e; }
             }
-            else if (dist < blockDist) blockDist = dist; // a wall or furniture in the way
+            else if (dist < blockDist && DangerProbe.OnSolidLayer(c)) blockDist = dist; // a wall or furniture in the way
         }
         return best != null && bestDist <= blockDist ? best : null;
     }

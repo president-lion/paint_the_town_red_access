@@ -5,7 +5,7 @@ namespace PaintTheTownRedAccess;
 /// <summary>
 /// Which way you face, against directions that stay put when you turn. North is the level's +Z,
 /// so yaw 0; most levels are built square to it.
-///   T        "north east, 47 degrees"
+///   T        "north east, 47 degrees, main room" (Places)
 ///   Shift+T  turns you square to the nearest of north, east, south and west
 /// While an arrow key turns you, a tick marks each of the eight compass points you pass: highest
 /// for north, lowest for south, softer for the in-between ones. Settings.CompassTicks.
@@ -21,7 +21,8 @@ internal static class Compass
     {
         var view = Game.View;
         if (view == null) return;
-        Speech.Say(Spatial.Compass(view.eulerAngles.y));
+        var here = Places.Here();
+        Speech.Say(Spatial.Compass(view.eulerAngles.y) + (here == null ? "" : ", " + here));
     }
 
     public static void Square()

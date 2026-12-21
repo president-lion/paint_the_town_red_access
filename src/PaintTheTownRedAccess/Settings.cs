@@ -51,6 +51,12 @@ internal static class Settings
     public static bool CompassTicks => _compassTicks?.Value ?? true;
     private static MelonPreferences_Entry<bool> _compassTicks;
 
+    /// <summary>Say the name of a room or area when you walk into it (Places).</summary>
+    public static bool PlaceNames => _placeNames?.Value ?? true;
+    /// <summary>Your feet stop at the edge of deadly water (WaterGuard).</summary>
+    public static bool WaterStop => _waterStop?.Value ?? false;
+    private static MelonPreferences_Entry<bool> _placeNames, _waterStop;
+
     public static void Init()
     {
         var cat = MelonPreferences.CreateCategory("PaintTheTownRedAccess", "Paint the Town Red Access");
@@ -71,6 +77,10 @@ internal static class Settings
             "While you move, a sound when a way ahead, behind, left or right becomes blocked, opens up or has a door");
         _compassTicks = cat.CreateEntry("CompassTicks", true, "Compass ticks",
             "A tick at each of the eight compass points while the arrow keys turn you, high for north and low for south");
+        _placeNames = cat.CreateEntry("PlaceNames", true, "Place names",
+            "Say the name of a room or area when you walk into it");
+        _waterStop = cat.CreateEntry("WaterStop", false, "Stop at deadly water",
+            "Your feet stop at the edge of water that would kill you. You can still jump in");
         _keyRemap = cat.CreateEntry("KeyRemap", true, "Keyboard attack and block",
             "G attacks, Y blocks, X drops (instead of G)");
         _hitBeep = cat.CreateEntry("HitBeep", true, "Swing-would-hit beep",

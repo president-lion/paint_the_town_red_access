@@ -5,7 +5,7 @@ namespace PaintTheTownRedAccess;
 /// <summary>
 /// The ways you can walk from here, and which of them lead somewhere new.
 ///   J        says up to five, relative to where you face, unexplored ones first:
-///            "open: ahead left, 14 metres, unexplored; behind, 6 metres"
+///            "open: ahead left, 14 metres, to kitchen, unexplored; behind, 6 metres"
 ///   K        turns you to face the best one and says it; again for the next, Shift+K for the one before
 /// Distances are for the player's body, not a line of sight: 144 body-wide casts at knee and
 /// chest height, stepping up stairs and kerbs (PathSounds.FreeWalk), so a counter or railing you
@@ -20,7 +20,7 @@ internal static class Openings
     private const float DropCheck = 6f;     // past this, lower ground may just be stairs or a ramp down
     private const float CycleFor = 15f, CycleWithin = 1.5f;
 
-    private readonly record struct Found(float Yaw, float Dist, bool Narrow, bool New);
+    private readonly record struct Found(float Yaw, float Dist, bool Narrow, bool New, string To);
 
     private static readonly WayFinder.Trail _trail = new();
     private static float _nextMark, _listAt = -100f;
@@ -84,6 +84,7 @@ internal static class Openings
 
     private static string Details(Found o) =>
         (o.Dist >= MaxDist ? Strings.Far : Spatial.Distance(o.Dist)) +
+        (o.To == null ? "" : ", " + string.Format(Strings.LeadsTo, o.To)) +
         (o.Narrow ? ", " + Strings.Narrow : "") + (o.New ? ", " + Strings.Unexplored : "");
 
     /// <summary>Every way from here, unexplored first, then farthest first. Rays are fixed to the compass.</summary>
@@ -108,7 +109,8 @@ internal static class Openings
                 break;
             }
             if (far < MinOpen) continue;
-            found.Add(new Found(w.Ray * 360f / Rays, far, w.Narrow, _trail.Unexplored(pos.x, pos.y, pos.z, dir.x, dir.z, far)));
+            found.Add(new Found(w.Ray * 360f / Rays, far, w.Narrow, _trail.Unexplored(pos.x, pos.y, pos.z, dir.x, dir.z, far),
+                Places.LeadsTo(dir, far)));
         }
         found = found.OrderByDescending(o => o.New).ThenByDescending(o => o.Dist).ToList();
         Log.Info("Openings", $"at {pos}, {clock.ElapsedMilliseconds} ms: " +

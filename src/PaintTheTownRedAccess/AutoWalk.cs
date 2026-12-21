@@ -31,7 +31,7 @@ namespace PaintTheTownRedAccess;
 /// </summary>
 internal static class AutoWalk
 {
-    private const int MoveForward = 0, Strafe = 1, Jump = 11;
+    internal const int MoveForward = 0, Strafe = 1, Jump = 11;
     private const float ArriveDistance = 1.5f;
     private const float TurnRate = 300f;     // degrees per second
     private const float WalkCone = 35f;      // walk only when the steer point is this close to straight ahead
@@ -309,7 +309,7 @@ internal static class AutoWalk
 
     private static float Cast(Vector3 from, Vector3 dir, float max, float radius)
     {
-        var hits = Physics.SphereCastAll(from, radius, dir, max, ~0, QueryTriggerInteraction.Ignore);
+        var hits = Physics.SphereCastAll(from, radius, dir, max, DangerProbe.SolidMask, QueryTriggerInteraction.Ignore);
         var best = max;
         if (hits == null) return best;
         foreach (var h in hits)
