@@ -15,6 +15,7 @@ public sealed class Mod : MelonMod
     {
         Log.Init(LoggerInstance);
         Settings.Init();
+        FreezeWatch.Start(Log.Dir);
         Speech.Preload(MelonEnvironment.UserLibsDirectory);
         Speech.Init(Settings.Backend);
         Speech.Say(Strings.Loaded);
@@ -33,78 +34,92 @@ public sealed class Mod : MelonMod
             try { Heartbeat(); } catch (Exception ex) { Log.Once("Heartbeat", ex); }
         }
 
-        try { FocusGuard.Tick(); }
+        try { Watched(); }
+        catch (Exception ex) { Log.Once("FreezeWatch", ex); }
+
+        try { FreezeWatch.At("FocusGuard"); FocusGuard.Tick(); }
         catch (Exception ex) { Log.Once("FocusGuard", ex); }
 
-        try { ButtonMenu.Tick(); }
+        try { FreezeWatch.At("ButtonMenu"); ButtonMenu.Tick(); }
         catch (Exception ex) { Log.Once("ButtonMenu", ex); }
 
-        try { WorkshopMenu.Tick(); }
+        try { FreezeWatch.At("WorkshopMenu"); WorkshopMenu.Tick(); }
         catch (Exception ex) { Log.Once("WorkshopMenu", ex); }
 
-        try { Hotkeys.Tick(); }
+        try { FreezeWatch.At("Hotkeys"); Hotkeys.Tick(); }
         catch (Exception ex) { Log.Once("Hotkeys", ex); }
 
-        try { RewiredDump.Tick(); }
+        try { FreezeWatch.At("RewiredDump"); RewiredDump.Tick(); }
         catch (Exception ex) { Log.Once("RewiredDump", ex); }
 
-        try { MenuReader.Tick(); }
+        try { FreezeWatch.At("MenuReader"); MenuReader.Tick(); }
         catch (Exception ex) { Log.Once("MenuReader", ex); }
 
-        try { ScreenWatch.Tick(); }
+        try { FreezeWatch.At("ScreenWatch"); ScreenWatch.Tick(); }
         catch (Exception ex) { Log.Once("ScreenWatch", ex); }
 
-        try { BeneathWatch.Tick(); }
+        try { FreezeWatch.At("BeneathWatch"); BeneathWatch.Tick(); }
         catch (Exception ex) { Log.Once("BeneathWatch", ex); }
 
-        try { Cutscenes.Tick(); }
+        try { FreezeWatch.At("Cutscenes"); Cutscenes.Tick(); }
         catch (Exception ex) { Log.Once("Cutscenes", ex); }
 
-        try { EnemyRadar.Tick(); }
+        try { FreezeWatch.At("EnemyRadar"); EnemyRadar.Tick(); }
         catch (Exception ex) { Log.Once("EnemyRadar", ex); }
 
-        try { FightCues.Tick(); }
+        try { FreezeWatch.At("FightCues"); FightCues.Tick(); }
         catch (Exception ex) { Log.Once("FightCues", ex); }
 
-        try { Turning.Tick(); }
+        try { FreezeWatch.At("Turning"); Turning.Tick(); }
         catch (Exception ex) { Log.Once("Turning", ex); }
 
-        try { KeyRemap.Tick(); }
+        try { FreezeWatch.At("KeyRemap"); KeyRemap.Tick(); }
         catch (Exception ex) { Log.Once("KeyRemap", ex); }
 
-        try { DangerProbe.Tick(); }
+        try { FreezeWatch.At("DangerProbe"); DangerProbe.Tick(); }
         catch (Exception ex) { Log.Once("DangerProbe", ex); }
-        try { WaterGuard.Tick(); }
+        try { FreezeWatch.At("WaterGuard"); WaterGuard.Tick(); }
         catch (Exception ex) { Log.Once("WaterGuard", ex); }
-        try { Places.Tick(); }
+        try { FreezeWatch.At("Places"); Places.Tick(); }
         catch (Exception ex) { Log.Once("Places", ex); }
-        try { BrawlersBlunder.Tick(); }
+        try { FreezeWatch.At("BrawlersBlunder"); BrawlersBlunder.Tick(); }
         catch (Exception ex) { Log.Once("BrawlersBlunder", ex); }
-        try { WallBump.Tick(); }
+        try { FreezeWatch.At("WallBump"); WallBump.Tick(); }
         catch (Exception ex) { Log.Once("WallBump", ex); }
-        try { PathSounds.Tick(); }
+        try { FreezeWatch.At("PathSounds"); PathSounds.Tick(); }
         catch (Exception ex) { Log.Once("PathSounds", ex); }
-        try { Openings.Tick(); }
+        try { FreezeWatch.At("Openings"); Openings.Tick(); }
         catch (Exception ex) { Log.Once("Openings", ex); }
-        try { Compass.Tick(); }
+        try { FreezeWatch.At("Compass"); Compass.Tick(); }
         catch (Exception ex) { Log.Once("Compass", ex); }
-        try { AutoWalk.Tick(); }
+        try { FreezeWatch.At("AutoWalk"); AutoWalk.Tick(); }
         catch (Exception ex) { Log.Once("AutoWalk", ex); }
-        try { WeaponSeek.Tick(); }
+        try { FreezeWatch.At("WeaponSeek"); WeaponSeek.Tick(); }
         catch (Exception ex) { Log.Once("WeaponSeek", ex); }
-        try { TrapWarning.Tick(); }
+        try { FreezeWatch.At("TrapWarning"); TrapWarning.Tick(); }
         catch (Exception ex) { Log.Once("TrapWarning", ex); }
 
-        try { WeaponReach.Tick(); }
+        try { FreezeWatch.At("WeaponReach"); WeaponReach.Tick(); }
         catch (Exception ex) { Log.Once("WeaponReach", ex); }
-        try { HitCheck.Tick(); }
+        try { FreezeWatch.At("HitCheck"); HitCheck.Tick(); }
         catch (Exception ex) { Log.Once("HitCheck", ex); }
 
-        try { PickupAssist.Tick(); }
+        try { FreezeWatch.At("PickupAssist"); PickupAssist.Tick(); }
         catch (Exception ex) { Log.Once("PickupAssist", ex); }
 
-        try { Scanner.Tick(); }
+        try { FreezeWatch.At("Scanner"); Scanner.Tick(); }
         catch (Exception ex) { Log.Once("Scanner", ex); }
+
+        FreezeWatch.At("game");
+    }
+
+    /// <summary>Tells FreezeWatch a frame began, and which key was pressed last.</summary>
+    private static void Watched()
+    {
+        FreezeWatch.Frame(Game.InPlay && UnityEngine.Application.isFocused);
+        if (!UnityEngine.Input.anyKeyDown) return;
+        for (var k = UnityEngine.KeyCode.Backspace; k <= UnityEngine.KeyCode.Mouse6; k++)
+            if (UnityEngine.Input.GetKeyDown(k)) { FreezeWatch.Key(k.ToString()); return; }
     }
 
     /// <summary>Diagnostic: proves the tick runs and shows the scene and UI selection.</summary>
@@ -150,5 +165,9 @@ public sealed class Mod : MelonMod
         catch (Exception ex) { Log.Warn("Scene", $"{module} reset failed: {ex.Message}"); Log.Once("Scene." + module, ex); }
     }
 
-    public override void OnDeinitializeMelon() => Speech.Shutdown();
+    public override void OnDeinitializeMelon()
+    {
+        FreezeWatch.Stop();
+        Speech.Shutdown();
+    }
 }

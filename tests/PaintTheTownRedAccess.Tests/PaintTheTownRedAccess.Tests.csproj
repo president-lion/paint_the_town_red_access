@@ -17,6 +17,7 @@
     <Compile Include="..\..\src\PaintTheTownRedAccess\PathLogic.cs" Link="Linked\PathLogic.cs" />
     <Compile Include="..\..\src\PaintTheTownRedAccess\ReachBook.cs" Link="Linked\ReachBook.cs" />
     <Compile Include="../../src/PaintTheTownRedAccess/BeneathText.cs" Link="Linked/BeneathText.cs" />
+    <Compile Include="../../src/PaintTheTownRedAccess/FreezeWatch.cs" Link="Linked/FreezeWatch.cs" />
     <Compile Include="../../src/PaintTheTownRedAccess/FightLogic.cs" Link="Linked/FightLogic.cs" />
     <Compile Include="../../src/PaintTheTownRedAccess/Narration.cs" Link="Linked/Narration.cs" />
     <Compile Include="../../src/PaintTheTownRedAccess/Corridor.cs" Link="Linked/Corridor.cs" />
