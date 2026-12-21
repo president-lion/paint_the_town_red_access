@@ -131,6 +131,54 @@ internal static class Strings
     public const string Traps1 = "1 trap on the floor";
     public const string TrapsN = "{0} traps on the floor";
 
+    // The Beneath (BeneathWatch, BeneathSpots).
+    public const string BnRunStart = "lift down to the Beneath";
+    public const string BnUpgrades = "upgrade shop";
+    public const string BnClass = "{0} class";
+    public const string BnClassLocked = "empty class stand";
+    public const string BnSelected = "selected";
+    public const string BnClassInfo = "{0}. health {1} percent, damage {2}, speed {3}, weapon strength {4}";
+    public const string BnAbility = "ability: {0}";
+    public const string BnPowers = "powers: {0}";
+    public const string BnShop = "shop";
+    public const string BnEnchant = "enchanting station";
+    public const string BnGuidingLight = "guiding light station";
+    public const string BnSummon = "pursuer heart";
+    public const string BnChestGold = "sacrifice chest, takes gold";
+    public const string BnChestHealth = "sacrifice chest, takes health";
+    public const string BnChallengeChest = "challenge chest";
+    public const string BnChallenge = "challenge room";
+    public const string BnCaptive = "captive";
+    public const string BnCapture = "pursuer trap";
+    public const string BnAltar = "altar";
+    public const string BnIronMaiden = "iron maiden";
+    public const string BnShortcut = "shortcut portal";
+    public const string BnBossDoor = "big door";
+    public const string BnLadder = "ladder";
+    public const string BnDisplayCase = "display case";
+    public const string BnUsed = "used";
+    public const string BnOpen = "open";
+    public const string BnClosed = "closed";
+    public const string BnGold = "{0} gold";
+    public const string BnEnergy = "{0} energy";
+    public const string BnShard = "1 shard";
+    public const string BnShards = "{0} shards";
+    public const string BnSpent = "{0} gold spent, {1} left";
+    public const string BnTooDear = "not enough gold, you have {0}";
+    public const string BnBought = "bought {0}";
+    public const string BnExitOpen = "exit open";
+    public const string BnExitIn = "exit opens in {0}, or for {1} gold";
+    public const string BnPursuer = "pursuer";
+    public const string BnPursuerHere = "a pursuer is after you";
+    public const string BnBoss = "boss {0} percent";
+    public const string BnHub = "the facility";
+    public const string BnRank = "rank {0}";
+    public const string BnNotHere = "not in the Beneath";
+    public const string Minute = "{0} minute";
+    public const string Minutes = "{0} minutes";
+    public const string Second = "{0} second";
+    public const string Seconds = "{0} seconds";
+
     // What a workshop level's button is wired to (LevelButtons).
     public const string LbWins = "wins the level";
     public const string LbFight1 = "starts a fight with 1 enemy";

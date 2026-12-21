@@ -17,6 +17,8 @@ internal static class ScreenWatch
     private static WinLoseUI _winLose;
     private static ArenaStatsUI _arenaStats;
     private static EndOfArenaWaveStats _waveStats;
+    private static FinalMenuBeneath _beneathMenu;
+    private static readonly BeneathText.Countdown _challenge = new();
 
     public static void OnSceneLoaded()
     {
@@ -26,6 +28,7 @@ internal static class ScreenWatch
         _winLose = null;
         _arenaStats = null;
         _waveStats = null;
+        _beneathMenu = null;
         _nextFind = 0;
     }
 
@@ -40,6 +43,7 @@ internal static class ScreenWatch
             // Look often just after a load; after that rarely (arena panels never exist in a bar,
             // and a failed FindObjectOfType walks every object).
             _nextFind = now + (now - _quietUntil > 10f ? 10f : 2f);
+            _beneathMenu ??= UnityEngine.Object.FindObjectOfType<FinalMenuBeneath>();
             _winLose ??= UnityEngine.Object.FindObjectOfType<WinLoseUI>();
             _arenaStats ??= UnityEngine.Object.FindObjectOfType<ArenaStatsUI>();
             _waveStats ??= UnityEngine.Object.FindObjectOfType<EndOfArenaWaveStats>();
@@ -77,13 +81,30 @@ internal static class ScreenWatch
             Watch("areaInfo", area.areaInfoTMP);
             Watch("areaInfo2", area.areaInfo2TMP);
             Watch("areaInfo3", area.areaInfo3TMP);
-            Watch("challenge", area.challengeInfoTMP);
+            // Counts down once a second in its last word: the time left is said at a few marks only.
+            var challenge = UiText.Showing(area.challengeInfoTMP) ? TextClean.Clean(area.challengeInfoTMP.text) : "";
+            if (_challenge.Next(challenge) is { } say)
+            {
+                Speech.Say(say, interrupt: false);
+                Log.Debug("Screen", $"challenge: {challenge}");
+            }
             Watch("pursuer", area.pursuerInfoTMP);
             Watch("pursuer2", area.pursuerInfo2TMP);
             Watch("trickster", area.tricksterPursuerInfoTMP);
             Watch("shard", area.shardAcquiredInfoTMP);
             Watch("findExit", area.findExitTMP);
         }
+
+        var boss = BeneathBossUI.Instance;
+        if (boss != null) { Watch("bossTitle", boss.titleText); Watch("bossName", boss.nameText); }
+        var lord = BeneathShardLordUI.Instance;
+        if (lord != null) { Watch("lordTitle", lord.titleText); Watch("lordName", lord.nameText); }
+
+        // The Beneath page of the main menu: how far you are.
+        if (_beneathMenu != null && !Game.InPlay)
+            WatchText("beneathMenu", string.Join(", ", new[] { _beneathMenu.progressTextTMP, _beneathMenu.rankTextTMP,
+                    _beneathMenu.energyTextTMP, _beneathMenu.shardsTextTMP }
+                .Where(t => UiText.Showing(t)).Select(t => TextClean.Clean(t.text))));
 
         var death = BeneathDeathUI.Instance;
         var dead = death != null && death.showing;

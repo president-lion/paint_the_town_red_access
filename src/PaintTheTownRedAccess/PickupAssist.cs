@@ -30,6 +30,12 @@ internal static class PickupAssist
 
         if (Input.GetKeyDown(KeyCode.E))
         {
+            if (BeneathSpots.Here)
+            {
+                // The game is offering something for E and will do it itself.
+                if (BeneathWatch.PromptShowing) { _checkAt = -1f; BeneathWatch.PressedOnPrompt(); return; }
+                if (BeneathWatch.FaceStation()) { _checkAt = -1f; return; }
+            }
             _heldBefore = Held(p);
             _buttonBefore = NearestButton(from, out _);
             _buttonWasPressed = _buttonBefore != null && _buttonBefore.pressed;
@@ -51,6 +57,7 @@ internal static class PickupAssist
         if (button != null && (weapon == null || buttonDist <= weaponDist))
         {
             Log.Info("Pickup", $"assist: press '{button.gameObject.name}' at {buttonDist:0.0}m");
+            if (BeneathSpots.CaseName(button, out _) is { } sale) { Buy(button, sale); return; }
             button.PressButton();
             Speech.Say(string.Format(Strings.Pressed, Scanner.ButtonName(button)));
             return;
@@ -58,8 +65,47 @@ internal static class PickupAssist
         if (weapon == null) { Speech.Say(Strings.NothingInReach); return; }
         var name = TextClean.ThingName(weapon.gameObject.name);
         Log.Info("Pickup", $"assist: '{weapon.gameObject.name}' at {weaponDist:0.0}m");
+        if (BeneathSpots.Here) { TakeBeneath(p, weapon); return; }
         p.PickUpWeapon(weapon);
         Speech.Say(string.Format(Strings.PickedUp, name));
+    }
+
+    private static void Buy(WorldButton button, string sale)
+    {
+        if (BeneathText.Cost(button.interactUIText, Beneath.GoldColourHex) > Beneath.Gold)
+        {
+            button.PressButton(); // the game's own refusal sound
+            BeneathWatch.SayTooDear();
+            return;
+        }
+        BeneathWatch.Buying();
+        button.PressButton();
+        Speech.Say(string.Format(Strings.Pressed, sale));
+    }
+
+    /// <summary>
+    /// The same steps as the game's E (InteractWithWeaponOrButton, decompiled): a shop weapon is paid for
+    /// first - PickUpWeapon alone would hand it over for nothing - and an item goes to the player's items
+    /// instead of the hand.
+    /// </summary>
+    private static void TakeBeneath(PTTRPlayer p, Weapon weapon)
+    {
+        var item = weapon.TryCast<BeneathItemPickup>();
+        var name = item != null ? BeneathSpots.ItemName(item.item) : null;
+        name ??= TextClean.ThingName(weapon.gameObject.name);
+        var forSale = weapon.isInShop;
+        if (forSale)
+        {
+            BeneathWatch.Buying();
+            if (!(item != null ? Beneath.BuyItem(item.item) : Beneath.BuyWeapon(weapon))) { BeneathWatch.SayTooDear(); return; }
+        }
+        if (item != null)
+        {
+            p.AddItemFromInfo(Beneath.GetItemInfo(item.item));
+            item.DestroyItem();
+        }
+        else p.PickUpWeapon(weapon);
+        Speech.Say(string.Format(forSale ? Strings.BnBought : Strings.PickedUp, name));
     }
 
     private static IntPtr Held(PTTRPlayer p)
@@ -111,6 +157,8 @@ internal static class PickupAssist
         {
             // mustBePickedUpByEnemyFirst: the game's own E refuses these too (InteractWithWeaponOrButton).
             if (w == null || w.held || w.isStaticNonWeapon || w.mustBePickedUpByEnemyFirst || w.hasBroken || !w.gameObject.activeInHierarchy) continue;
+            // An item in a display case is bought by pressing the case.
+            if (w.TryCast<BeneathItemPickup>() is { } item && item.displayCase != null) continue;
             var d = Dist(from, w.transform.position);
             if (d < best && !InSight(w.transform)) continue;
             if (d < best) { best = d; found = w; }
@@ -127,6 +175,7 @@ internal static class PickupAssist
             if (b == null || b.tempCantUse || !b.gameObject.activeInHierarchy) continue;
             var d = Dist(from, b.transform.position);
             if (d < best && !InSight(b.transform)) continue;
+            if (d < best && BeneathSpots.CaseName(b, out var sold) != null && sold) continue;
             if (d < best) { best = d; found = b; }
         }
         return found;

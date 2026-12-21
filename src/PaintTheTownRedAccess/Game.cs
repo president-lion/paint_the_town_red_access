@@ -14,9 +14,18 @@ internal static class Game
         get
         {
             var p = Player;
-            return p != null && PTTRPlayer.CanControl && !p.IsDead() && Time.timeScale > 0f;
+            return p != null && PTTRPlayer.CanControl && !p.IsDead() && Time.timeScale > 0f && !Generating
+                   && !PersistentUpgradeUI.Show; // the Beneath's upgrade shop: arrows and letters belong to it
         }
     }
+
+    /// <summary>
+    /// A Beneath level is still being built (it is put together after its scene has loaded). Modules that
+    /// look the level over once, like DangerProbe's kill zones, must wait for it to be finished.
+    /// </summary>
+    private static bool Generating =>
+        GameManager.IsBeneath && ModuleLevelGenerator.Instance != null &&
+        (ModuleLevelGenerator.GeneratingLevel || !ModuleLevelGenerator.StartedFadingIntoLevel);
 
     /// <summary>A mod menu is open and swallowing game input (ButtonMenu, WorkshopMenu).</summary>
     public static bool ModMenuBlocking => ButtonMenu.BlockingInput || WorkshopMenu.BlockingInput;

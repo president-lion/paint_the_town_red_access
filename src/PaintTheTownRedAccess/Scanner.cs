@@ -20,7 +20,7 @@ internal static class Scanner
     {
         public Kind Kind;
         public Transform T;
-        public string Name;
+        public string Name, Tip;
         public float Dist;
     }
 
@@ -33,7 +33,7 @@ internal static class Scanner
 
     private static int _category;
     private static Transform _selected;
-    private static string _selectedName;
+    private static string _selectedName, _selectedTip;
     private static bool _beacon;
     private static float _nextBeacon;
 
@@ -64,7 +64,9 @@ internal static class Scanner
         var target = list[index];
         _selected = target.T;
         _selectedName = target.Name;
+        _selectedTip = target.Tip;
         Speech.Say(string.Format(Strings.ScanItem, Describe(target.Name, target.T), index + 1, list.Count));
+        SayTip();
     }
 
     /// <summary>With nothing chosen yet: the nearest thing in the current category. Says so when there is none.</summary>
@@ -74,7 +76,14 @@ internal static class Scanner
         if (list.Count == 0) { Speech.Say(string.Format(Strings.NothingNearby, Categories[_category])); return false; }
         _selected = list[0].T;
         _selectedName = list[0].Name;
+        _selectedTip = list[0].Tip;
         return true;
+    }
+
+    /// <summary>What an item does (the Beneath's items and shop cases).</summary>
+    private static void SayTip()
+    {
+        if (!string.IsNullOrWhiteSpace(_selectedTip)) Speech.Say(_selectedTip, interrupt: false);
     }
 
     public static void SaySelected()
@@ -82,6 +91,7 @@ internal static class Scanner
         if (_selected == null && !SelectNearest()) return;
         if (!_selected.gameObject.activeInHierarchy) { Speech.Say(string.Format(Strings.Gone, _selectedName)); return; }
         Speech.Say(Describe(_selectedName, _selected));
+        SayTip();
     }
 
     public static void StopBeacon() => _beacon = false;
@@ -153,36 +163,55 @@ internal static class Scanner
                 Add(list, Kind.Enemy, e.transform, EnemyName(e), e.gameObject.name);
             }
 
+        if (want is null or Kind.Enemy)
+            foreach (var g in BeneathSpots.Pursuers()) Add(list, Kind.Enemy, g.transform, Strings.BnPursuer, g.gameObject.name);
+
         if (want is null or Kind.Weapon or Kind.Item)
             foreach (var w in UnityEngine.Object.FindObjectsOfType<Weapon>())
             {
                 if (w == null || w.held || w.isStaticNonWeapon || w.hasBroken || !w.gameObject.activeInHierarchy) continue;
-                var isItem = w.TryCast<BeneathItemPickup>() != null;
+                var item = w.TryCast<BeneathItemPickup>();
+                var isItem = item != null;
+                if (isItem && item.displayCase != null) continue; // its case is listed, with the price
                 if (want == (isItem ? Kind.Weapon : Kind.Item)) continue;
-                Add(list, isItem ? Kind.Item : Kind.Weapon, w.transform, TextClean.ThingName(w.gameObject.name), w.gameObject.name);
+                Add(list, isItem ? Kind.Item : Kind.Weapon, w.transform, BeneathSpots.ThingName(w), w.gameObject.name,
+                    isItem ? BeneathSpots.ItemTip(item.item) : null);
             }
 
         if (want is null or Kind.Item)
             foreach (var p in UnityEngine.Object.FindObjectsOfType<Pickup>())
                 if (p != null && p.gameObject.activeInHierarchy)
-                    Add(list, Kind.Item, p.transform, TextClean.ThingName(p.gameObject.name), p.gameObject.name);
+                    Add(list, Kind.Item, p.transform, BeneathSpots.PickupName(p), p.gameObject.name);
 
         if (want is null or Kind.Exit)
         {
             foreach (var x in UnityEngine.Object.FindObjectsOfType<BeneathLevelExit>())
-                if (x != null && x.gameObject.activeInHierarchy) Add(list, Kind.Exit, x.transform, Strings.Exit, x.gameObject.name);
+                if (x != null && x.gameObject.activeInHierarchy) 
+                    Add(list, Kind.Exit, x.transform, x.showing ? Strings.Exit : Strings.Exit + ", " + Strings.BnClosed, x.gameObject.name);
             foreach (var x in UnityEngine.Object.FindObjectsOfType<BeneathExitDoor>())
-                if (x != null && x.gameObject.activeInHierarchy) Add(list, Kind.Exit, x.transform, Strings.ExitDoor, x.gameObject.name);
+                if (x != null && x.gameObject.activeInHierarchy) 
+                    Add(list, Kind.Exit, x.transform, Strings.ExitDoor + ", " + (x.opened ? Strings.BnOpen : Strings.BnClosed), x.gameObject.name);
+            foreach (var (spot, name) in BeneathSpots.Exits()) Add(list, Kind.Exit, spot, name, name);
             foreach (var x in UnityEngine.Object.FindObjectsOfType<Door>())
                 if (x != null && x.gameObject.activeInHierarchy) Add(list, Kind.Exit, x.transform, Strings.Door, x.gameObject.name);
             foreach (var x in UnityEngine.Object.FindObjectsOfType<DoorController>())
                 if (x != null && x.gameObject.activeInHierarchy) Add(list, Kind.Exit, x.transform, Strings.Door, x.gameObject.name);
         }
 
-        if (want is null or Kind.Button)
+        if (want is null or Kind.Button or Kind.Item)
             foreach (var b in UnityEngine.Object.FindObjectsOfType<WorldButton>())
-                if (b != null && b.gameObject.activeInHierarchy)
-                    Add(list, Kind.Button, b.transform, ButtonName(b), b.gameObject.name);
+            {
+                if (b == null || !b.gameObject.activeInHierarchy) continue;
+                // The Beneath's display cases are buttons too; they belong with the items.
+                var sale = BeneathSpots.CaseName(b, out var sold);
+                if (sold || want == (sale != null ? Kind.Button : Kind.Item)) continue;
+                Add(list, sale != null ? Kind.Item : Kind.Button, b.transform, sale ?? ButtonName(b), b.gameObject.name,
+                    sale != null ? BeneathSpots.CaseTip(b) : null);
+            }
+
+        // The Beneath's stations, stands and rooms are few and what you look for: in "everything" too.
+        if (want is null or Kind.Place)
+            foreach (var (spot, name) in BeneathSpots.Places()) Add(list, Kind.Place, spot, name, name);
 
         // Rooms and areas have a category of their own and stay out of "everything".
         if (want == Kind.Place)
@@ -195,12 +224,13 @@ internal static class Scanner
         return list;
     }
 
-    private static void Add(List<Target> list, Kind kind, Transform t, string name, string raw)
+    private static void Add(List<Target> list, Kind kind, Transform t, string name, string raw, string tip = null)
     {
         if (!Game.Frame(t.position, out var r, out var f, out var up)) return;
         var dist = Mathf.Sqrt(r * r + f * f);
-        if (dist > MaxRange) return;
-        list.Add(new Target { Kind = kind, T = t, Name = name, Dist = dist });
+        // The Beneath's compass shows its exit and shop from anywhere.
+        if (dist > MaxRange && !(kind is Kind.Exit or Kind.Place && GameManager.IsBeneath)) return;
+        list.Add(new Target { Kind = kind, T = t, Name = name, Dist = dist, Tip = tip });
         if (Settings.DebugLog) Log.Append("scan.log", $"  {kind} '{raw}' -> '{name}' {dist:0.0}m up {up:0.0}");
     }
 

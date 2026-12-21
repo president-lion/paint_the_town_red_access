@@ -143,7 +143,8 @@ internal static class WeaponSeek
 
     private static bool Free(Weapon w) =>
         w != null && w.gameObject.activeInHierarchy && !w.held && !w.hasBroken && !w.isStaticNonWeapon &&
-        !w.mustBePickedUpByEnemyFirst; // the game's own E refuses those
+        !w.mustBePickedUpByEnemyFirst && // the game's own E refuses those
+        !w.isInShop && w.TryCast<BeneathItemPickup>() == null; // for sale, or an item and no weapon
 
     /// <summary>Starts looking for the weapon with the shortest walk; Settle finishes it.</summary>
     private static void Choose(string before, bool face)
