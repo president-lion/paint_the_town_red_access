@@ -67,9 +67,19 @@ internal static class Scanner
         Speech.Say(string.Format(Strings.ScanItem, Describe(target.Name, target.T), index + 1, list.Count));
     }
 
+    /// <summary>With nothing chosen yet: the nearest thing in the current category. Says so when there is none.</summary>
+    public static bool SelectNearest()
+    {
+        var list = Scan();
+        if (list.Count == 0) { Speech.Say(string.Format(Strings.NothingNearby, Categories[_category])); return false; }
+        _selected = list[0].T;
+        _selectedName = list[0].Name;
+        return true;
+    }
+
     public static void SaySelected()
     {
-        if (_selected == null) { Speech.Say(Strings.NothingSelected); return; }
+        if (_selected == null && !SelectNearest()) return;
         if (!_selected.gameObject.activeInHierarchy) { Speech.Say(string.Format(Strings.Gone, _selectedName)); return; }
         Speech.Say(Describe(_selectedName, _selected));
     }
@@ -82,11 +92,12 @@ internal static class Scanner
     public static void ToggleBeacon()
     {
         AutoWalk.Stop();
-        if (!_beacon && _selected == null) { Speech.Say(Strings.NothingSelected); return; }
+        var picked = !_beacon && _selected == null;
+        if (picked && !SelectNearest()) return;
         _beacon = !_beacon;
         if (_beacon) WeaponSeek.Stop();
         PathGuide.Reset();
-        Speech.Say(_beacon ? Strings.BeaconOn : Strings.BeaconOff);
+        Speech.Say(!_beacon ? Strings.BeaconOff : picked ? Strings.BeaconOn + ". " + Describe(_selectedName, _selected) : Strings.BeaconOn);
     }
 
     /// <summary>Beacon pings, faster as you get closer; stops with a chime on arrival.</summary>
@@ -111,7 +122,7 @@ internal static class Scanner
         var now = Time.unscaledTime;
         if (now < _nextBeacon) return;
         // Follow the walkable route (round walls, through doorways), not the straight line.
-        var steer = PathGuide.Steer(Game.Player.transform.position, _selected.position);
+        var steer = PathGuide.Steer(Game.Player.transform.position, _selected.position, AutoWalk.Radius());
         if (!Game.Frame(steer, out var r, out var f, out _)) return;
         var route = PathGuide.Remaining > 0 ? PathGuide.Remaining : dist;
         _nextBeacon = now + Spatial.PingInterval(route, 30f);

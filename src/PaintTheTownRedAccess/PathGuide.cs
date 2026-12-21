@@ -57,7 +57,7 @@ internal static class PathGuide
     public static void Replan() => _nextPlan = 0f;
 
     /// <summary>The point to head for now to reach <paramref name="goal"/>.</summary>
-    /// <param name="clearance">0 for a thin sight line (the beacon); the body radius for auto-walk,
+    /// <param name="clearance">0 for a thin sight line; the body radius for the beacon, V and auto-walk,
     /// which then also needs a clear line at knee height so it does not cut corners into door frames.</param>
     public static Vector3 Steer(Vector3 from, Vector3 goal, float clearance = 0f)
     {

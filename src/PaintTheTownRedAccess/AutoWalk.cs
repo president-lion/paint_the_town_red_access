@@ -77,7 +77,11 @@ internal static class AutoWalk
         if (!Game.InPlay) return;
         if (_target != null) { Stop(); Speech.Say(Strings.WalkOff); return; }
         var sel = Scanner.Selected;
-        if (sel == null) { Speech.Say(Strings.NothingSelected); return; }
+        if (sel == null)
+        {
+            if (!Scanner.SelectNearest()) return;
+            sel = Scanner.Selected;
+        }
         if (!sel.gameObject.activeInHierarchy) { Speech.Say(string.Format(Strings.Gone, Scanner.SelectedName)); return; }
         var p = Game.Player;
         if (p == null) return;

@@ -19,6 +19,7 @@ internal static class WeaponSeek
     private static Weapon _target;
     private static string _name;
     private static float _nextPing;
+    private static float _faceBy;   // turn to the route as soon as it is known, at the latest then (0: done)
 
     public static bool Active => _target != null;
 
@@ -64,13 +65,15 @@ internal static class WeaponSeek
         var p = Game.Player;
         var d = Flat(_target.transform.position - p.transform.position).magnitude;
         if (TryTake(p)) return;
-        Face(p);
+        PathGuide.Steer(p.transform.position, _target.transform.position, AutoWalk.Radius()); // asks for the route
+        _faceBy = Time.unscaledTime + 0.5f;
         Speech.Say($"{_name}, {Spatial.Distance(d)}" + (High(p) ? ", " + Strings.SeekHigh : ""));
     }
 
     public static void Stop()
     {
         _target = null;
+        _faceBy = 0f;
         PathGuide.Reset();
     }
 
@@ -109,8 +112,21 @@ internal static class WeaponSeek
                        $"{_name}, {Spatial.Distance(Flat(_target.transform.position - p.transform.position).magnitude)}");
             return;
         }
+        // The route arrives a few frames after V. Turning before that would point at the weapon
+        // itself, often straight at a wall.
+        if (_faceBy > 0f)
+        {
+            if (Input.GetKey(KeyCode.LeftArrow) || Input.GetKey(KeyCode.RightArrow)) _faceBy = 0f;
+            else
+            {
+                PathGuide.Steer(p.transform.position, _target.transform.position, AutoWalk.Radius());
+                if (PathGuide.Remaining <= 0f && now < _faceBy) return;
+                _faceBy = 0f;
+                Face(p);
+            }
+        }
         if (now < _nextPing) return;
-        var steer = PathGuide.Steer(p.transform.position, _target.transform.position);
+        var steer = PathGuide.Steer(p.transform.position, _target.transform.position, AutoWalk.Radius());
         if (!Game.Frame(steer, out var r, out var f, out _)) return;
         var straight = Flat(_target.transform.position - p.transform.position).magnitude;
         var route = PathGuide.Remaining > 0 ? PathGuide.Remaining : straight;
@@ -133,7 +149,7 @@ internal static class WeaponSeek
     /// <summary>Turns the player toward the first step of the route (or the weapon itself).</summary>
     private static void Face(PTTRPlayer p)
     {
-        var steer = PathGuide.Steer(p.transform.position, _target.transform.position);
+        var steer = PathGuide.Steer(p.transform.position, _target.transform.position, AutoWalk.Radius());
         var to = Flat(steer - p.transform.position);
         if (to.sqrMagnitude < 0.25f) to = Flat(_target.transform.position - p.transform.position);
         if (to.sqrMagnitude < 0.01f) return;

@@ -47,6 +47,10 @@ internal static class Settings
     }
     private static MelonPreferences_Entry<bool> _pathSounds;
 
+    /// <summary>A tick at each compass point while an arrow key turns you (Compass).</summary>
+    public static bool CompassTicks => _compassTicks?.Value ?? true;
+    private static MelonPreferences_Entry<bool> _compassTicks;
+
     public static void Init()
     {
         var cat = MelonPreferences.CreateCategory("PaintTheTownRedAccess", "Paint the Town Red Access");
@@ -65,8 +69,10 @@ internal static class Settings
             "A crackle from the direction of deadly water or a big drop near you");
         _pathSounds = cat.CreateEntry("PathSounds", true, "Path sounds",
             "While you move, a sound when a way ahead, behind, left or right becomes blocked, opens up or has a door");
+        _compassTicks = cat.CreateEntry("CompassTicks", true, "Compass ticks",
+            "A tick at each of the eight compass points while the arrow keys turn you, high for north and low for south");
         _keyRemap = cat.CreateEntry("KeyRemap", true, "Keyboard attack and block",
-            "G attacks, T blocks, X drops (instead of G)");
+            "G attacks, Y blocks, X drops (instead of G)");
         _hitBeep = cat.CreateEntry("HitBeep", true, "Swing-would-hit beep",
             "A quiet beep every 100 ms while a swing straight ahead would hit someone");
         _reach = cat.CreateEntry("ReachOffset", 0f, "Hit beep distance adjustment",

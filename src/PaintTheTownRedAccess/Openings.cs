@@ -3,76 +3,122 @@ using UnityEngine;
 namespace PaintTheTownRedAccess;
 
 /// <summary>
-/// J: which ways are open. Casts 72 rays (every 5 degrees) at chest height out to 30 m against
-/// level geometry (people, loose props and swinging doors do not count as walls), groups the
-/// directions with at least 3 m of room into openings, and speaks the four that reach
-/// farthest, relative to where you face: "open ahead left, 14 metres; behind, 6 metres".
-/// A far opening is usually the way out of a room; a doorway shows up as a narrow one.
+/// The ways you can walk from here, and which of them lead somewhere new.
+///   J        says up to five, relative to where you face, unexplored ones first:
+///            "open: ahead left, 14 metres, unexplored; behind, 6 metres"
+///   K        turns you to face the best one and says it; again for the next, Shift+K for the one before
+/// Distances are for the player's body, not a line of sight: 144 body-wide casts at knee and
+/// chest height, stepping up stairs and kerbs (PathSounds.FreeWalk), so a counter or railing you
+/// could see over does not count as open. A way is cut short at deadly water or a drop.
+/// WayFinder picks the ways and remembers the ground covered since the level loaded.
 /// </summary>
 internal static class Openings
 {
-    private const int Rays = 72;
+    private const int Rays = 144;
     private const float MaxDist = 30f;
     private const float MinOpen = 3f;
-    private const float ChestHeight = 0.5f; // the player's transform is already about 1 m above the floor
+    private const float DropCheck = 6f;     // past this, lower ground may just be stairs or a ramp down
+    private const float CycleFor = 15f, CycleWithin = 1.5f;
+
+    private readonly record struct Found(float Yaw, float Dist, bool Narrow, bool New);
+
+    private static readonly WayFinder.Trail _trail = new();
+    private static float _nextMark, _listAt = -100f;
+    private static List<Found> _list = new();
+    private static Vector3 _listFrom;
+    private static int _index;
+
+    public static void OnSceneLoaded()
+    {
+        _trail.Clear();
+        _list.Clear();
+        _listAt = -100f;
+    }
+
+    /// <summary>Remembers where the player walks.</summary>
+    public static void Tick()
+    {
+        var now = Time.unscaledTime;
+        if (now < _nextMark || !Game.InPlay) return;
+        _nextMark = now + 0.2f;
+        var pos = Game.Player.transform.position;
+        _trail.Mark(pos.x, pos.y, pos.z);
+    }
 
     public static void Say()
     {
+        var view = Game.View;
+        if (!Game.InPlay || view == null) return;
+        var found = Look();
+        if (found.Count == 0) { Speech.Say(Strings.WallsAllRound); return; }
+        var parts = found.Take(5).Select(o =>
+        {
+            var a = (o.Yaw - view.eulerAngles.y) * Mathf.Deg2Rad;
+            return $"{Spatial.Direction(Mathf.Sin(a), Mathf.Cos(a))}, {Details(o)}";
+        });
+        Speech.Say(string.Format(Strings.OpenWays, string.Join("; ", parts)));
+    }
+
+    /// <summary>Turns to the next open way. The list is kept while you stand still, so presses step through it.</summary>
+    public static void Face(int step)
+    {
         if (!Game.InPlay) return;
         var p = Game.Player;
-        var view = Game.View;
-        if (p == null || view == null) return;
-        var fwd = view.forward; fwd.y = 0f;
-        if (fwd.sqrMagnitude < 1e-4f) return;
-        fwd.Normalize();
-        var rgt = new Vector3(fwd.z, 0f, -fwd.x);
-        var chest = p.transform.position + Vector3.up * ChestHeight;
+        var now = Time.unscaledTime;
+        var pos = p.transform.position;
+        if (_list.Count == 0 || now - _listAt > CycleFor || (pos - _listFrom).sqrMagnitude > CycleWithin * CycleWithin)
+        {
+            _list = Look();
+            _listFrom = pos;
+            _index = step > 0 ? 0 : _list.Count - 1;
+        }
+        else _index = (_index + step + _list.Count) % _list.Count;
+        _listAt = now;
+        if (_list.Count == 0) { Speech.Say(Strings.WallsAllRound); return; }
 
+        var o = _list[_index];
+        AutoWalk.Stop();
+        p.SetRotation(Quaternion.Euler(0f, o.Yaw, 0f));
+        Speech.Say(string.Format(Strings.ScanItem, $"{Spatial.CompassPoint(o.Yaw)}, {Details(o)}", _index + 1, _list.Count));
+    }
+
+    private static string Details(Found o) =>
+        (o.Dist >= MaxDist ? Strings.Far : Spatial.Distance(o.Dist)) +
+        (o.Narrow ? ", " + Strings.Narrow : "") + (o.New ? ", " + Strings.Unexplored : "");
+
+    /// <summary>Every way from here, unexplored first, then farthest first. Rays are fixed to the compass.</summary>
+    private static List<Found> Look()
+    {
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var pos = Game.Player.transform.position;
+        var feet = Game.Feet(pos);
         var dist = new float[Rays];
-        for (var i = 0; i < Rays; i++)
-        {
-            var a = i * 2f * Mathf.PI / Rays;
-            var dir = rgt * Mathf.Sin(a) + fwd * Mathf.Cos(a);
-            dist[i] = MaxDist;
-            var hits = Physics.RaycastAll(chest, dir, MaxDist, ~0, QueryTriggerInteraction.Ignore);
-            if (hits == null) continue;
-            foreach (var h in hits)
-                if (DangerProbe.IsSolid(h.collider)) dist[i] = Mathf.Min(dist[i], h.distance);
-        }
+        for (var i = 0; i < Rays; i++) dist[i] = PathSounds.FreeWalk(feet, Dir(i), MaxDist);
 
-        // Start the walk round the circle at a closed direction so no opening is split in two.
-        var start = -1;
-        for (var i = 0; i < Rays; i++) if (dist[i] < MinOpen) { start = i; break; }
-        if (start < 0) { Speech.Say(Strings.OpenAllRound); return; }
-
-        var found = new List<(float far, int best, int width)>();
-        var run = 0;
-        var runBest = -1;
-        for (var k = 1; k <= Rays; k++)
+        var found = new List<Found>();
+        foreach (var w in WayFinder.Find(dist, MinOpen))
         {
-            var i = (start + k) % Rays;
-            if (dist[i] >= MinOpen)
+            var dir = Dir(w.Ray);
+            var far = w.Dist;
+            for (var at = 1f; at < far; at += 1f)
             {
-                run++;
-                if (runBest < 0 || dist[i] > dist[runBest]) runBest = i;
-                continue;
+                var what = DangerProbe.Ahead(pos, dir, at);
+                if (what == null || (what == "drop" && at > DropCheck)) continue;
+                far = at - 1f;
+                break;
             }
-            if (run > 0) found.Add((dist[runBest], runBest, run));
-            run = 0;
-            runBest = -1;
+            if (far < MinOpen) continue;
+            found.Add(new Found(w.Ray * 360f / Rays, far, w.Narrow, _trail.Unexplored(pos.x, pos.y, pos.z, dir.x, dir.z, far)));
         }
-        if (found.Count == 0) { Speech.Say(Strings.WallsAllRound); return; }
+        found = found.OrderByDescending(o => o.New).ThenByDescending(o => o.Dist).ToList();
+        Log.Info("Openings", $"at {pos}, {clock.ElapsedMilliseconds} ms: " +
+                             string.Join(" | ", found.Select(o => $"yaw {o.Yaw:0} {o.Dist:0.0} m{(o.Narrow ? " narrow" : "")}{(o.New ? " new" : "")}")));
+        return found;
+    }
 
-        var parts = new List<string>();
-        foreach (var o in found.OrderByDescending(o => o.far).Take(4))
-        {
-            var a = o.best * 2f * Mathf.PI / Rays;
-            var r = Mathf.Sin(a);
-            var f = Mathf.Cos(a);
-            var how = o.far >= MaxDist ? Strings.Far : Spatial.Distance(o.far);
-            parts.Add($"{Spatial.Direction(r, f)}, {how}{(o.width <= 3 ? ", " + Strings.Narrow : "")}");
-        }
-        Speech.Say(string.Format(Strings.OpenWays, string.Join("; ", parts)));
-        Log.Info("Openings", $"at {p.transform.position}: {string.Join(" | ", found.Select(o => $"ray {o.best} {o.far:F1} m width {o.width}"))}");
+    private static Vector3 Dir(int ray)
+    {
+        var a = ray * 2f * Mathf.PI / Rays;
+        return new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a));
     }
 }

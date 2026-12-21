@@ -5,7 +5,7 @@ using UnityEngine;
 namespace PaintTheTownRedAccess;
 
 /// <summary>
-/// Keyboard attack and block (user's request): G attacks, T blocks, and drop moves from G to X
+/// Keyboard attack and block (user's request): G attacks, Y blocks (T until T became the compass), and drop moves from G to X
 /// so G does not also drop your weapon. The mouse buttons keep working. Every gameplay
 /// action is read through InputSystem.GetButton / GetButtonDown / GetButtonUp /
 /// GetButtonTimePressed (action ids in rewired.txt: 2 Attack, 4 Drop, 7 Block), so postfixes
@@ -14,19 +14,19 @@ namespace PaintTheTownRedAccess;
 internal static class KeyRemap
 {
     private const int Attack = 2, Drop = 4, Throw = 5, Block = 7, Run = 10;
-    private static readonly KeyCode[] Keys = { KeyCode.G, KeyCode.T, KeyCode.X };
+    private static readonly KeyCode[] Keys = { KeyCode.G, KeyCode.Y, KeyCode.X };
 
     /// <summary>
     /// Which of the mod's keys stands in for this action. The game's "swap attack/throw" and
     /// "swap block/run" options make WeaponAttack read attack from the Throw action and block
     /// from Run (it picks the id from InputSystem.SwapAttackThrow / SwapBlockRun, disassembled),
-    /// so G and T follow the swap and keep meaning attack and block.
+    /// so G and Y follow the swap and keep meaning attack and block.
     /// </summary>
     private static bool TryKey(int actionID, out KeyCode key)
     {
         var attack = InputSystem.SwapAttackThrow ? Throw : Attack;
         var block = InputSystem.SwapBlockRun ? Run : Block;
-        key = actionID == attack ? KeyCode.G : actionID == block ? KeyCode.T : actionID == Drop ? KeyCode.X : KeyCode.None;
+        key = actionID == attack ? KeyCode.G : actionID == block ? KeyCode.Y : actionID == Drop ? KeyCode.X : KeyCode.None;
         return key != KeyCode.None;
     }
 

@@ -17,8 +17,11 @@ namespace PaintTheTownRedAccess;
 ///   M                         buttons menu (ButtonMenu)
 ///   L                         player created levels screen: reopen the level list (WorkshopMenu)
 ///   N / Shift+N               path sounds on/off / say what is open, blocked or a door around you (PathSounds)
+///   T / Shift+T               which way you face / turn square to the nearest compass direction (Compass)
+///   J                         the open ways around you (Openings)
+///   K / Shift+K               turn to the next / previous open way, unexplored first
 ///   Z                         face the nearest enemy (FaceEnemy)
-///   G / T / X                 attack / block / drop (KeyRemap patches the game's input)
+///   G / Y / X                 attack / block / drop (KeyRemap patches the game's input)
 ///   F10  write screen.txt (what is on screen now)
 ///   F11  write rewired.txt (every input action and its bindings)
 /// Left/Right arrows turn in a level: see Turning.
@@ -45,6 +48,11 @@ internal static class Hotkeys
             if (Input.GetKeyDown(KeyCode.Z)) FaceEnemy.Turn();
             if (Input.GetKeyDown(KeyCode.V)) WeaponSeek.Toggle();
             if (Input.GetKeyDown(KeyCode.J)) Openings.Say();
+            if (Input.GetKeyDown(KeyCode.K)) Openings.Face(shift ? -1 : 1);
+            if (Input.GetKeyDown(KeyCode.T))
+            {
+                if (shift) Compass.Square(); else Compass.Say();
+            }
             if (Input.GetKeyDown(KeyCode.N))
             {
                 if (shift) PathSounds.Describe(); else PathSounds.Toggle();

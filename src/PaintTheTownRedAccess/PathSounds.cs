@@ -167,19 +167,19 @@ internal static class PathSounds
     }
 
     /// <summary>
-    /// How far the body can walk this way, up to Look. When the cast stops at something, the floor
+    /// How far the body can walk this way, up to <paramref name="max"/>. When the cast stops at something, the floor
     /// just past the stop is checked: a rise of a step or less is stairs or a kerb, so the walk
     /// goes on from up there. A table or counter rises further than that and stays a stop.
     /// </summary>
-    private static float FreeWalk(Vector3 feet, Vector3 dir)
+    internal static float FreeWalk(Vector3 feet, Vector3 dir, float max = Look)
     {
         var total = 0f;
-        for (var i = 0; i < 6; i++)
+        for (var i = 0; i < 12; i++)
         {
-            var left = Look - total;
+            var left = max - total;
             var d = AutoWalk.Free(feet, dir, left);
             total += d;
-            if (d >= left - 0.01f) return Look;
+            if (d >= left - 0.01f) return max;
             var on = feet + dir * (d + AutoWalk.Radius() + 0.1f);
             var top = on.y + 1.1f;
             var floor = FloorBelow(new Vector3(on.x, top, on.z), 1.6f);

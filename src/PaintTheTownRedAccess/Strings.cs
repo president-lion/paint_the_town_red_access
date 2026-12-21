@@ -66,7 +66,6 @@ internal static class Strings
     public const string CountN = "{0} things";
     public const string NothingNearby = "no {0} nearby";
     public const string ScanItem = "{0}, {1} of {2}";
-    public const string NothingSelected = "nothing selected";
     public const string Gone = "{0} is gone";
     public const string BeaconOn = "beacon on";
     public const string BeaconOff = "beacon off";
@@ -119,7 +118,11 @@ internal static class Strings
     }
 
     public const string OpenWays = "open: {0}";
-    public const string OpenAllRound = "open all round";
+    public const string Unexplored = "unexplored";
+    // Fixed compass directions, by Spatial.Point.
+    public static readonly string[] CompassPoints =
+        { "north", "north east", "east", "south east", "south", "south west", "west", "north west" };
+    public const string Facing = "{0}, {1} degrees";
     public const string WallsAllRound = "walls close all round";
     public const string Far = "far";
     public const string Narrow = "narrow";

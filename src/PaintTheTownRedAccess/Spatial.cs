@@ -24,6 +24,30 @@ internal static class Spatial
 
     public static string Direction(float right, float forward) => Strings.Directions[Sector(right, forward)];
 
+    /// <summary>The nearest of the eight compass points to a yaw: 0 north (yaw 0), 2 east ... 7 north west.</summary>
+    public static int Point(float yaw) => (int)MathF.Round(Turn(yaw) / 45f) % 8;
+
+    public static string CompassPoint(float yaw) => Strings.CompassPoints[Point(yaw)];
+
+    /// <summary>"north east, 47 degrees".</summary>
+    public static string Compass(float yaw) =>
+        string.Format(Strings.Facing, CompassPoint(yaw), (int)MathF.Round(Turn(yaw)) % 360);
+
+    /// <summary>The compass point a turn from one yaw to another just reached or passed, or -1.</summary>
+    public static int Crossed(float from, float to)
+    {
+        from = Turn(from);
+        var turned = Turn(to - from);
+        if (turned > 180f) turned -= 360f;
+        if (turned == 0f) return -1;
+        var end = from + turned;
+        var point = turned > 0f ? MathF.Floor(end / 45f) : MathF.Ceiling(end / 45f);
+        var passed = turned > 0f ? point * 45f > from : point * 45f < from;
+        return passed ? (((int)point % 8) + 8) % 8 : -1;
+    }
+
+    private static float Turn(float yaw) => ((yaw % 360f) + 360f) % 360f;
+
     /// <summary>Spoken distance in whole metres; under a metre is "close".</summary>
     public static string Distance(float metres) =>
         metres < 1f ? Strings.Close : string.Format(metres < 1.5f ? Strings.Metre : Strings.Metres, (int)MathF.Round(metres));
