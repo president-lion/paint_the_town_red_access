@@ -66,6 +66,8 @@ public sealed class Mod : MelonMod
         catch (Exception ex) { Log.Once("BrawlersBlunder", ex); }
         try { WallBump.Tick(); }
         catch (Exception ex) { Log.Once("WallBump", ex); }
+        try { PathSounds.Tick(); }
+        catch (Exception ex) { Log.Once("PathSounds", ex); }
         try { AutoWalk.Tick(); }
         catch (Exception ex) { Log.Once("AutoWalk", ex); }
         try { WeaponSeek.Tick(); }
@@ -104,6 +106,7 @@ public sealed class Mod : MelonMod
         Reset("WeaponSeek", WeaponSeek.OnSceneLoaded);
         Reset("PathGuide", PathGuide.OnSceneLoaded);
         Reset("AutoWalk", AutoWalk.OnSceneLoaded);
+        Reset("PathSounds", PathSounds.OnSceneLoaded);
         Reset("WallBump", WallBump.OnSceneLoaded);
         Reset("BrawlersBlunder", BrawlersBlunder.OnSceneLoaded);
         Reset("ButtonMenu", ButtonMenu.OnSceneLoaded);

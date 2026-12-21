@@ -38,6 +38,14 @@ internal static class Settings
         set { if (_radar != null) { _radar.Value = value; MelonLoader.MelonPreferences.Save(); } }
     }
 
+    /// <summary>Sounds for blocked and open ways and doors around you (PathSounds, N).</summary>
+    public static bool PathSounds
+    {
+        get => _pathSounds?.Value ?? true;
+        set { if (_pathSounds != null) { _pathSounds.Value = value; MelonPreferences.Save(); } }
+    }
+    private static MelonPreferences_Entry<bool> _pathSounds;
+
     public static void Init()
     {
         var cat = MelonPreferences.CreateCategory("PaintTheTownRedAccess", "Paint the Town Red Access");
@@ -54,6 +62,8 @@ internal static class Settings
         _cueVolume = cat.CreateEntry("CueLoudness", 2f, "Mod sound loudness", "1 = as recorded, up to 4 to amplify, 0 = silent");
         _danger = cat.CreateEntry("DangerWarning", true, "Water and drop warning",
             "A crackle from the direction of deadly water or a big drop near you");
+        _pathSounds = cat.CreateEntry("PathSounds", true, "Path sounds",
+            "While you move, a sound when a way ahead, behind, left or right becomes blocked, opens up or has a door");
         _keyRemap = cat.CreateEntry("KeyRemap", true, "Keyboard attack and block",
             "G attacks, T blocks, X drops (instead of G)");
         _hitBeep = cat.CreateEntry("HitBeep", true, "Swing-would-hit beep",

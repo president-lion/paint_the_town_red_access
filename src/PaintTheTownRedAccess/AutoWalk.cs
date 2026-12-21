@@ -296,7 +296,7 @@ internal static class AutoWalk
 
     /// <summary>Free distance along <paramref name="dir"/> for the body, the nearer of knee and chest
     /// height above <paramref name="feet"/> (the floor, from Game.Feet).</summary>
-    private static float Free(Vector3 feet, Vector3 dir, float max)
+    internal static float Free(Vector3 feet, Vector3 dir, float max)
     {
         var rad = Radius() * 0.9f;
         return Mathf.Min(Cast(feet + Vector3.up * KneeHeight, dir, max, rad),
@@ -317,7 +317,7 @@ internal static class AutoWalk
     }
 
     /// <summary>The player's CharacterController radius (capped), 0.35 m if it cannot be read.</summary>
-    private static float Radius()
+    internal static float Radius()
     {
         if (_radius > 0f) return _radius;
         _radius = 0.35f;

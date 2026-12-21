@@ -14,6 +14,7 @@
     <Compile Include="..\..\src\PaintTheTownRedAccess\TextClean.cs" Link="Linked\TextClean.cs" />
     <Compile Include="..\..\src\PaintTheTownRedAccess\MenuFormat.cs" Link="Linked\MenuFormat.cs" />
     <Compile Include="..\..\src\PaintTheTownRedAccess\Spatial.cs" Link="Linked\Spatial.cs" />
+    <Compile Include="..\..\src\PaintTheTownRedAccess\PathLogic.cs" Link="Linked\PathLogic.cs" />
     <Compile Include="..\..\src\PaintTheTownRedAccess\WavSynth.cs" Link="Linked\WavSynth.cs" />
   </ItemGroup>
 

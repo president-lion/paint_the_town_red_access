@@ -65,6 +65,64 @@ internal static class WavSynth
         return s;
     }
 
+    /// <summary>
+    /// Two quick dull knocks, each a low sine dropping in pitch with a soft click on top: a way
+    /// is blocked. Two, because a single knock is already an enemy.
+    /// </summary>
+    public static float[] DoubleKnock()
+    {
+        var gap = (int)(Rate * 0.07f);
+        var one = (int)(Rate * 0.09f);
+        var s = new float[gap + one];
+        for (var k = 0; k < 2; k++)
+        {
+            var rnd = new Random(7);
+            double phase = 0, lp = 0;
+            for (var i = 0; i < one; i++)
+            {
+                var t = (double)i / Rate;
+                phase += 2 * Math.PI * (210 - 90 * t / 0.09) / Rate;
+                lp += (rnd.NextDouble() * 2 - 1 - lp) * 0.25;
+                s[k * gap + i] += (float)((Math.Sin(phase) * Math.Exp(-t * 45) * 0.7 + lp * Math.Exp(-t * 300) * 0.5) * Math.Min(1.0, i / 40.0));
+            }
+        }
+        return s;
+    }
+
+    /// <summary>A soft rush of air that swells and fades: a way opens up.</summary>
+    public static float[] Air()
+    {
+        var n = (int)(Rate * 0.16f);
+        var s = new float[n];
+        var rnd = new Random(11);
+        double a = 0, b = 0;
+        for (var i = 0; i < n; i++)
+        {
+            a += (rnd.NextDouble() * 2 - 1 - a) * 0.12; // low-pass
+            b += (a - b) * 0.02;                        // its slow part, taken off: a band of hiss
+            s[i] = (float)((a - b) * Math.Sin(Math.PI * i / n) * 1.6);
+        }
+        return s;
+    }
+
+    /// <summary>Two quick rising bell notes: a door.</summary>
+    public static float[] Bell()
+    {
+        var note = (int)(Rate * 0.07f);
+        var s = new float[note * 2 + (int)(Rate * 0.14f)];
+        for (var k = 0; k < 2; k++)
+        {
+            var hz = k == 0 ? 988.0 : 1319.0;
+            for (var i = 0; i < s.Length - k * note; i++)
+            {
+                var t = (double)i / Rate;
+                s[k * note + i] += (float)((Math.Sin(2 * Math.PI * hz * t) + 0.3 * Math.Sin(2 * Math.PI * hz * 2.01 * t))
+                                           * Math.Exp(-t * 18) * Math.Min(1.0, i / 60.0) * 0.3);
+            }
+        }
+        return s;
+    }
+
     /// <summary>Sine notes sounded together, with a short attack and an exponential decay.</summary>
     public static float[] Chord(float[] freqs, float seconds, float decay = 4f)
     {

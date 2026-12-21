@@ -97,6 +97,27 @@ internal static class Strings
     public const string CantReach = "can't reach {0}";
     public const string SeekHigh = "up high";
     public const string SeekJump = "it's above you, jump";
+    // Path sounds (N, Shift+N).
+    public const string PathsOn = "path sounds on";
+    public const string PathsOff = "path sounds off";
+
+    /// <summary>"open ahead and left; door behind; blocked right".</summary>
+    public static string PathsAround(List<string> open, List<string> door, List<string> tight, List<string> blocked)
+    {
+        var parts = new List<string>();
+        void Add(string what, List<string> where)
+        {
+            if (where.Count == 0) return;
+            var last = where[^1];
+            parts.Add(what + " " + (where.Count == 1 ? last : string.Join(", ", where.Take(where.Count - 1)) + " and " + last));
+        }
+        Add("open", open);
+        Add("door", door);
+        Add("a little room", tight);
+        Add("blocked", blocked);
+        return string.Join("; ", parts);
+    }
+
     public const string OpenWays = "open: {0}";
     public const string OpenAllRound = "open all round";
     public const string WallsAllRound = "walls close all round";

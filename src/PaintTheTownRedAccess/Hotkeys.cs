@@ -16,6 +16,7 @@ namespace PaintTheTownRedAccess;
 ///   Shift+End                 enemy sounds on/off
 ///   M                         buttons menu (ButtonMenu)
 ///   L                         player created levels screen: reopen the level list (WorkshopMenu)
+///   N / Shift+N               path sounds on/off / say what is open, blocked or a door around you (PathSounds)
 ///   Z                         face the nearest enemy (FaceEnemy)
 ///   G / T / X                 attack / block / drop (KeyRemap patches the game's input)
 ///   F10  write screen.txt (what is on screen now)
@@ -44,6 +45,10 @@ internal static class Hotkeys
             if (Input.GetKeyDown(KeyCode.Z)) FaceEnemy.Turn();
             if (Input.GetKeyDown(KeyCode.V)) WeaponSeek.Toggle();
             if (Input.GetKeyDown(KeyCode.J)) Openings.Say();
+            if (Input.GetKeyDown(KeyCode.N))
+            {
+                if (shift) PathSounds.Describe(); else PathSounds.Toggle();
+            }
             if (Input.GetKeyDown(KeyCode.Home))
             {
                 if (shift) AutoWalk.Toggle(); else Scanner.SaySelected();
