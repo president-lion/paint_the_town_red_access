@@ -33,6 +33,9 @@ public sealed class Mod : MelonMod
             try { Heartbeat(); } catch (Exception ex) { Log.Once("Heartbeat", ex); }
         }
 
+        try { FocusGuard.Tick(); }
+        catch (Exception ex) { Log.Once("FocusGuard", ex); }
+
         try { ButtonMenu.Tick(); }
         catch (Exception ex) { Log.Once("ButtonMenu", ex); }
 
