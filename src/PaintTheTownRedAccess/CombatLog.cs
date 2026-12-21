@@ -20,6 +20,7 @@ internal static class CombatLog
 
     private static void Postfix(PTTRPlayer __instance, Transform enemyTransform, float damageAmount, Enemy hittingEnemy, bool __result)
     {
+        FightCues.Blow(__result, __instance.blocking, damageAmount, _before, __instance.health);
         if (_logged >= 300) return;
         _logged++;
         var angle = float.NaN;

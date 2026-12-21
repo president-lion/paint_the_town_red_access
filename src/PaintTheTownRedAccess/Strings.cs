@@ -87,6 +87,21 @@ internal static class Strings
     public const string ExitDoor = "exit door";
     public const string Door = "door";
     public const string EnemiesLeft = "{0} enemies left";
+    public const string EnemyLeft = "1 enemy left";
+    public const string SomeDown = "{0} down";
+    public const string SomeNeutral = "{0} neutral";
+    // U: weapon, power, stamina (FightCues)
+    public const string Fists = "fists";
+    public const string Condition = "condition {0}";
+    public const string Unbreakable = "won't break";
+    public const string Shots = "{0} shots";
+    public const string OneShot = "1 shot";
+    public const string NoShots = "no shots";
+    public const string EndlessShots = "endless shots";
+    public const string PowerOf = "power {0} of {1}";
+    public const string PowerIs = "power {0}";
+    public const string Ready = "ready: {0}";
+    public const string Stamina = "stamina {0}";
     public const string RadarOn = "enemy sounds on";
     public const string RadarOff = "enemy sounds off";
     public const string SeekOff = "weapon guide off";

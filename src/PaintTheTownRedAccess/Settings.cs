@@ -57,7 +57,9 @@ internal static class Settings
     public static bool WaterStop => _waterStop?.Value ?? false;
     /// <summary>Say what the picture shows in the story scenes (Cutscenes).</summary>
     public static bool SceneDescriptions => _scenes?.Value ?? true;
-    private static MelonPreferences_Entry<bool> _placeNames, _waterStop, _scenes;
+    /// <summary>Kills, falls, someone behind you, hurts, blocks, low health (FightCues).</summary>
+    public static bool FightSounds => _fight?.Value ?? true;
+    private static MelonPreferences_Entry<bool> _placeNames, _waterStop, _scenes, _fight;
 
     public static void Init()
     {
@@ -83,6 +85,8 @@ internal static class Settings
             "Say the name of a room or area when you walk into it");
         _scenes = cat.CreateEntry("SceneDescriptions", true, "Scene descriptions",
             "Say what can be seen in the story scenes: the lift ride, boss entrances, the ending and the credits");
+        _fight = cat.CreateEntry("FightSounds", true, "Fight sounds",
+            "Sounds for enemies killed, knocked down, back up or close behind you, for being hurt, blocking, low health, an empty gun and running out of stamina");
         _waterStop = cat.CreateEntry("WaterStop", false, "Stop at deadly water",
             "Your feet stop at the edge of water that would kill you. You can still jump in");
         _keyRemap = cat.CreateEntry("KeyRemap", true, "Keyboard attack and block",

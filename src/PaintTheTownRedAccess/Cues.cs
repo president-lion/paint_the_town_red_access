@@ -7,14 +7,15 @@ namespace PaintTheTownRedAccess;
 /// </summary>
 internal static class Cues
 {
-    public enum Cue { Enemy, Attack, Reach, Beacon, Arrive, Edge, Danger, Hit, Break, Trap, Drop, Bump, PathWall, PathOpen, PathDoor, Compass }
+    public enum Cue { Enemy, Attack, Reach, Beacon, Arrive, Edge, Danger, Hit, Break, Trap, Drop, Bump, PathWall, PathOpen, PathDoor, Compass,
+                      Kill, Down, GetUp, Behind, Hurt, Blocked, LowHealth, Empty, Tired }
 
     private static readonly Dictionary<Cue, IntPtr> _sounds = new();
     private static bool _loaded;
 
     public static string SoundDir => Path.Combine(Log.Dir, "sounds");
 
-    private static bool Loops(Cue cue) => cue is Cue.Danger or Cue.Trap;
+    private static bool Loops(Cue cue) => cue is Cue.Danger or Cue.Trap or Cue.LowHealth;
 
     private static float[] Make(Cue cue) => cue switch
     {
@@ -44,6 +45,22 @@ internal static class Cues
         Cue.PathDoor => WavSynth.Bell(),
         // Turning past a compass point (Compass): a dry tick.
         Cue.Compass => WavSynth.Tone(1000, 900, 0.025f, WavSynth.Wave.Square, 12f),
+        // The course of a fight (FightCues). An enemy died: a major chord, the opposite of Break's.
+        Cue.Kill => WavSynth.Chord(new[] { 523.25f, 659.26f, 783.99f }, 0.45f, 5f),
+        Cue.Down => WavSynth.Tone(260, 70, 0.25f, WavSynth.Wave.Sine, 5f),
+        Cue.GetUp => WavSynth.Tone(120, 420, 0.2f, WavSynth.Wave.Sine, 3f),
+        Cue.Behind => WavSynth.Concat(WavSynth.Tone(620, 620, 0.06f, WavSynth.Wave.Square, 3f), WavSynth.Silence(0.03f),
+                                      WavSynth.Tone(470, 470, 0.09f, WavSynth.Wave.Square, 3f)),
+        Cue.Hurt => WavSynth.Tone(160, 90, 0.2f, WavSynth.Wave.Square, 7f),
+        Cue.Blocked => WavSynth.Chord(new[] { 880f, 1245f, 1865f }, 0.25f, 9f),
+        // Two heartbeats, then a rest.
+        Cue.LowHealth => WavSynth.Concat(WavSynth.Tone(70, 45, 0.14f, WavSynth.Wave.Sine, 5f), WavSynth.Silence(0.12f),
+                                         WavSynth.Tone(60, 40, 0.16f, WavSynth.Wave.Sine, 5f), WavSynth.Silence(0.6f)),
+        // The gun in your hand fired its last shot: two dry clicks.
+        Cue.Empty => WavSynth.Concat(WavSynth.Tone(2500, 1200, 0.02f, WavSynth.Wave.Square, 10f), WavSynth.Silence(0.05f),
+                                     WavSynth.Tone(1800, 900, 0.03f, WavSynth.Wave.Square, 10f)),
+        // Ran out of stamina: a falling breath.
+        Cue.Tired => WavSynth.Tone(500, 200, 0.35f, WavSynth.Wave.Sine, 2f),
         // You landed a hit: 2100 Hz with a 300 ms release.
         Cue.Hit => WavSynth.Tone(2100, 2100, 0.3f, WavSynth.Wave.Sine, 5f),
         // Your weapon broke: a G diminished chord (G4, B flat 4, D flat 5).

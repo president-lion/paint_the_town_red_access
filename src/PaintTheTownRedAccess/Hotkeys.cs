@@ -22,6 +22,7 @@ namespace PaintTheTownRedAccess;
 ///   K / Shift+K               turn to the next / previous open way, unexplored first
 ///   Z                         face the nearest enemy (FaceEnemy)
 ///   I                         the Beneath: level, gold, energy, shards, exit, pursuer (BeneathWatch)
+///   U / Shift+U               weapon, power and stamina / enemies left (FightCues)
 ///   G / Y / X                 attack / block / drop (KeyRemap patches the game's input)
 ///   F10  write screen.txt (what is on screen now)
 ///   F11  write rewired.txt (every input action and its bindings)
@@ -49,6 +50,10 @@ internal static class Hotkeys
             if (Input.GetKeyDown(KeyCode.Z)) FaceEnemy.Turn();
             if (Input.GetKeyDown(KeyCode.V)) WeaponSeek.Toggle();
             if (Input.GetKeyDown(KeyCode.I)) BeneathWatch.Say();
+            if (Input.GetKeyDown(KeyCode.U))
+            {
+                if (shift) FightCues.SayLeft(); else FightCues.Say();
+            }
             if (Input.GetKeyDown(KeyCode.J)) Openings.Say();
             if (Input.GetKeyDown(KeyCode.K)) Openings.Face(shift ? -1 : 1);
             if (Input.GetKeyDown(KeyCode.T))

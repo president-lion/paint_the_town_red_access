@@ -63,6 +63,9 @@ public sealed class Mod : MelonMod
         try { EnemyRadar.Tick(); }
         catch (Exception ex) { Log.Once("EnemyRadar", ex); }
 
+        try { FightCues.Tick(); }
+        catch (Exception ex) { Log.Once("FightCues", ex); }
+
         try { Turning.Tick(); }
         catch (Exception ex) { Log.Once("Turning", ex); }
 
@@ -119,6 +122,7 @@ public sealed class Mod : MelonMod
         Reset("MenuReader", MenuReader.OnSceneLoaded);
         Reset("ScreenWatch", ScreenWatch.OnSceneLoaded);
         Reset("EnemyRadar", EnemyRadar.OnSceneLoaded);
+        Reset("FightCues", FightCues.OnSceneLoaded);
         Reset("Scanner", Scanner.OnSceneLoaded);
         Reset("BeneathWatch", BeneathWatch.OnSceneLoaded);
         Reset("Cutscenes", Cutscenes.OnSceneLoaded);
