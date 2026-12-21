@@ -1,5 +1,4 @@
 using Il2Cpp;
-using Il2CppPathfinding;
 using UnityEngine;
 
 namespace PaintTheTownRedAccess;
@@ -10,9 +9,8 @@ namespace PaintTheTownRedAccess;
 /// out of the Prison start cell, whose only exit is a narrow gap in the bars - instead of
 /// pointing straight through them.
 ///
-/// A path is requested with ABPath.Construct + AstarPath.StartPath (BlockUntilCalculated is
-/// stripped), polled with IsDone, and vectorPath copied out. The old path is kept until a new
-/// one arrives, so a replan never leaves a gap. Progress along the path only moves forward
+/// The walking line comes from Route (polled, as BlockUntilCalculated is stripped). The old line
+/// is kept until a new one arrives, so a replan never leaves a gap. Progress along the path only moves forward
 /// (a small window from the last nearest point), so a U-shaped route past a thin wall cannot
 /// jump to the far leg. The steer point is the farthest of the next few path points within
 /// 10 m that can be seen from the player; with none visible it is the first point at least
@@ -30,7 +28,7 @@ internal static class PathGuide
     private const int Window = 8;            // how far ahead along the path "nearest" may move per steer
 
     private static readonly List<Vector3> _points = new();
-    private static ABPath _pending;
+    private static Route _pending;
     private static float _nextPlan;
     private static Vector3 _goal;
     private static int _nearest;
@@ -55,6 +53,15 @@ internal static class PathGuide
 
     /// <summary>Asks for a fresh path now, keeping the current one until it arrives.</summary>
     public static void Replan() => _nextPlan = 0f;
+
+    /// <summary>Starts from a route already worked out (V compares several before choosing).</summary>
+    public static void Use(Vector3 goal, List<Vector3> points)
+    {
+        Reset();
+        _goal = goal;
+        _points.AddRange(points);
+        _nextPlan = Time.unscaledTime + ReplanEvery;
+    }
 
     /// <summary>The point to head for now to reach <paramref name="goal"/>.</summary>
     /// <param name="clearance">0 for a thin sight line; the body radius for the beacon, V and auto-walk,
@@ -88,6 +95,12 @@ internal static class PathGuide
             if (along >= 1f) { fallback = i; break; }
         }
         var steer = _points[fallback];
+        // At the end of the route the thing itself is what is left (on a table, just off the graph).
+        if (Flat(_points[^1] - from).magnitude < 0.75f && Mathf.Abs(_points[^1].y - feet.y) < 1.5f)
+        {
+            Remaining = Mathf.Max(0.01f, Flat(goal - from).magnitude);
+            return goal;
+        }
 
         var chest = feet + Vector3.up * ChestHeight;
         var knee = feet + Vector3.up * KneeHeight;
@@ -113,34 +126,25 @@ internal static class PathGuide
     {
         if (_pending != null)
         {
-            if (!_pending.IsDone()) return;
+            if (!_pending.Done) return;
             var done = _pending;
             _pending = null;
-            if (done.error)
-            {
-                if (_loggedErr++ < 10) Log.Info("Path", "no path: " + done.errorLog);
-                _points.Clear();
-                _nearest = 0;
-                return;
-            }
             _points.Clear();
             _nearest = 0;
-            var vp = done.vectorPath;
-            if (vp != null) for (var i = 0; i < vp.Count; i++) _points.Add(vp[i]);
-            if (_logged++ < 20) Log.Info("Path", $"{_points.Count} points from {from} to {goal}");
+            if (done.Error != null)
+            {
+                if (_loggedErr++ < 10) Log.Info("Path", "no path: " + done.Error);
+                return;
+            }
+            _points.AddRange(done.Points());
+            if (_logged++ < 20) Log.Info("Path", $"{_points.Count} points, {Route.Length(_points):0.0} m from {from} to {goal}");
             return;
         }
         var now = Time.unscaledTime;
         if (now < _nextPlan) return;
         _nextPlan = now + ReplanEvery;
-        if (AstarPath.active == null)
-        {
-            if (_loggedErr++ < 3) Log.Info("Path", "no A* graph in this level");
-            return;
-        }
-        var path = ABPath.Construct(from, goal, null);
-        AstarPath.StartPath(path, false);
-        _pending = path;
+        _pending = Route.Ask(from, goal);
+        if (_pending == null && _loggedErr++ < 3) Log.Info("Path", "no A* graph in this level");
     }
 
     private static bool CanSee(Vector3 a, Vector3 b, float radius = 0f)
