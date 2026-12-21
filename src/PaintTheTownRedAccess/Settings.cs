@@ -23,7 +23,8 @@ internal static class Settings
     // Above 1 amplifies (FMOD channel volume). Replaces the old 0-1 CueVolume entry.
     public static float CueVolume => Math.Clamp(_cueVolume?.Value ?? 2f, 0f, 4f);
     public static bool PickupAssist => _pickupAssist?.Value ?? true;
-    public static float Reach => Math.Clamp(_reach?.Value ?? 1.8f, 0.5f, 6f);
+    /// <summary>Metres added to the measured reach of what you hold (WeaponReach).</summary>
+    public static float ReachOffset => Math.Clamp(_reach?.Value ?? 0f, -2f, 2f);
     public static bool HitBeep => _hitBeep?.Value ?? true;
     public static bool DangerWarning => _danger?.Value ?? true;
     public static bool KeyRemap => _keyRemap?.Value ?? true;
@@ -68,8 +69,8 @@ internal static class Settings
             "G attacks, T blocks, X drops (instead of G)");
         _hitBeep = cat.CreateEntry("HitBeep", true, "Swing-would-hit beep",
             "A quiet beep every 100 ms while a swing straight ahead would hit someone");
-        _reach = cat.CreateEntry("Reach", 1.8f, "Swing distance",
-            "Metres ahead from your eyes that a swing reaches, for the hit beep");
+        _reach = cat.CreateEntry("ReachOffset", 0f, "Hit beep distance adjustment",
+            "The hit beep uses the real reach of what you hold. Metres to add: above 0 beeps earlier, below 0 later");
         _pickupAssist = cat.CreateEntry("PickupAssist", true, "Pick up without aiming",
             "If E picks nothing up, take the nearest weapon within reach");
         _debugLog = cat.CreateEntry("DebugLog", true, "Verbose logging");

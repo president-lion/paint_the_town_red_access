@@ -7,13 +7,15 @@ namespace PaintTheTownRedAccess;
 /// A quiet beep every 100 ms while a swing would land. Melee hits in this game are physical:
 /// WeaponAttack.Swing / PunchAttack only animate the arm and the fist or weapon collider hits
 /// whatever body part it touches (no target is chosen in code; FindTargetsInFrontOfPlayer is
-/// only used by spells). So this sweeps a 0.25 m sphere from the camera straight ahead over
-/// swing distance, ignoring triggers, the player's own body and loose or held weapons; if the
+/// only used by spells). So this sweeps a 0.25 m sphere from the camera straight ahead as far as
+/// what you hold really reaches (WeaponReach; a thin line to bullet range for a loaded gun),
+/// ignoring triggers, the player's own body and loose or held weapons; if the
 /// first solid thing it meets belongs to a living character, a swing now would hit.
 /// </summary>
 internal static class HitCheck
 {
     private const float Radius = 0.25f;
+    private const float GunRadius = 0.08f;
     private const float Interval = 0.1f;
 
     private static float _next;
@@ -29,7 +31,9 @@ internal static class HitCheck
 
         var view = Game.View;
         if (view == null) return;
-        var target = FirstHit(view.position, view.forward, Settings.Reach);
+        var reach = WeaponReach.Current(out var gun);
+        var radius = gun ? GunRadius : Radius;
+        var target = FirstHit(view.position, view.forward, Mathf.Max(0.1f, reach - radius), radius, out _);
         if (target == null) return;
         // A replacement reach.wav can be longer than the 100 ms tick: wait for it to finish
         // rather than stacking copies, so a long sound simply repeats back to back.
@@ -38,13 +42,17 @@ internal static class HitCheck
         if (!_logged) { _logged = true; Log.Info("HitCheck", $"first in-reach target: {target.gameObject.name}"); }
     }
 
-    private static Enemy FirstHit(Vector3 origin, Vector3 dir, float reach)
+    /// <summary>How far ahead the first living person in line is, float.MaxValue for none (for the reach log).</summary>
+    public static float TargetDistance(Transform view, float range) =>
+        FirstHit(view.position, view.forward, range, Radius, out var dist) != null ? dist + Radius : float.MaxValue;
+
+    private static Enemy FirstHit(Vector3 origin, Vector3 dir, float reach, float radius, out float bestDist)
     {
-        var hits = Physics.SphereCastAll(origin, Radius, dir, reach, ~0, QueryTriggerInteraction.Ignore);
+        bestDist = float.MaxValue;
+        var hits = Physics.SphereCastAll(origin, radius, dir, reach, ~0, QueryTriggerInteraction.Ignore);
         if (hits == null || hits.Length == 0) return null;
 
         Enemy best = null;
-        var bestDist = float.MaxValue;
         var blockDist = float.MaxValue;
         foreach (var h in hits)
         {

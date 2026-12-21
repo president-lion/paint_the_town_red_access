@@ -75,6 +75,8 @@ public sealed class Mod : MelonMod
         try { TrapWarning.Tick(); }
         catch (Exception ex) { Log.Once("TrapWarning", ex); }
 
+        try { WeaponReach.Tick(); }
+        catch (Exception ex) { Log.Once("WeaponReach", ex); }
         try { HitCheck.Tick(); }
         catch (Exception ex) { Log.Once("HitCheck", ex); }
 
@@ -107,6 +109,7 @@ public sealed class Mod : MelonMod
         Reset("PathGuide", PathGuide.OnSceneLoaded);
         Reset("AutoWalk", AutoWalk.OnSceneLoaded);
         Reset("PathSounds", PathSounds.OnSceneLoaded);
+        Reset("WeaponReach", WeaponReach.OnSceneLoaded);
         Reset("WallBump", WallBump.OnSceneLoaded);
         Reset("BrawlersBlunder", BrawlersBlunder.OnSceneLoaded);
         Reset("ButtonMenu", ButtonMenu.OnSceneLoaded);
