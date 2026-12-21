@@ -230,4 +230,44 @@ internal static class Strings
     public const string WsVotes = "{0} up votes, {1} down";
     public const string WsMade = "made {0}";
     public const string WsSize = "{0} megabytes";
+
+    // Audio description of the story scenes (Cutscenes). Only what the picture shows at that moment.
+    public const string CsLift = "You ride a wide open freight lift down a long sloping shaft of grey metal. Thick pipes run along the left side.";
+    public const string CsLiftArches = "Blue steel arches slide past, one after another.";
+    public const string CsLiftHall = "The shaft opens into an underground hall with blue girders. At the far end a red beam of energy glows in a deep pit of rock.";
+    public const string CsLiftStops = "The lift stops and its front barrier folds down.";
+    public const string CsNecro = "The gate shuts behind you, and the big gate ahead sinks slowly into the floor.";
+    public const string CsNecroRoom = "Beyond it is a round stone arena with four square pillars, ringed by rows of dark arches. The floor is covered in blood and bodies.";
+    public const string CsNecroFight = "The Necromancer stands in the middle. Eight minions, four on the floor and four on the ledges, hold up a shield around it.";
+    public const string CsNecroDead = "The Necromancer falls, and its staff breaks to pieces.";
+    public const string CsIsland = "Thick orange strands of fungus close the way behind you, and the ones ahead pull apart.";
+    public const string CsIslandRoom = "Ahead is bare brown ground with cracks and glowing pools of green and pale blue. Tentacles come up through holes in the ground.";
+    public const string CsIslandDead = "The last tentacle dies. The ground shakes, and blood sprays out of it.";
+    public const string CsTrickster = "A stone arena with tiers of seats, barred gates and red banners all around. The Trickster waits inside.";
+    public const string CsTricksterSpin = "The Trickster's head spins faster and faster.";
+    public const string CsTricksterDead = "The Trickster explodes.";
+    public const string CsEnd = "Your view turns to a throne on a wide stone platform. On it sits The End, a giant of black stone twice your height, glowing red through its cracks.";
+    public const string CsEndBeam = "Behind you a huge pale red beam rises out of sight.";
+    public const string CsEndWay = "Behind you, the way you came breaks up and sinks.";
+    public const string CsEndFight = "The End is on its feet and the throne is gone. Red cracks spread over the ground, and it rains blood.";
+    public const string CsPillars = "Two pillars send beams to The End, and a shield closes around it. It goes to a throne at the back.";
+    public const string CsPillarsGone = "The two pillars sink. The End stands up again.";
+    public const string CsKatana = "Your katana leaves your hand and hangs in the air in front of The End.";
+    public const string CsEnding = "The End is dead, and everything shakes. Your view leaves the ground and drifts to the red beam.";
+    public const string CsEndingRise = "You rise up the beam, looking straight down at the platform. Everything slowly turns white.";
+    public const string CsEndingBlack = "The white turns to black.";
+    public const string CsAltar = "Your artifact leaves your hand and floats up over the altar, next to the one that lies there.";
+    public const string CsAltarJoin = "The two pieces close into one. It spins faster, rises and glows.";
+    public const string CsFade = "The picture fades to black.";
+    public const string CsDoor = "You turn to the great door and reach out to it.";
+    public const string CsDoorSymbol = "A symbol on the door lights up, then a second one.";
+    public const string CsDoorGlow = "The rest of the door glows.";
+    public const string CsDoorOpen = "The door opens.";
+    public const string CsMaiden = "The iron maiden pulls you in, and its doors shut on you.";
+    public const string CsCaptive = "The cage is open. The captive vanishes in a flash.";
+    public const string CsCredits = "A beach at night under dark cliffs. Out at sea a red beam of energy climbs into the sky.";
+    public const string CsCreditsWon = "A beach at night under dark cliffs. Out at sea a red beam climbs into the sky, and a figure shoots up out of the water beside it.";
+    public const string CsBeamFades = "The beam is fading.";
+    public const string CsBeamGone = "The beam is gone.";
+    public const string CsBodyFalls = "A body drops out of the sky onto the beach.";
 }

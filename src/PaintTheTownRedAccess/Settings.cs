@@ -55,7 +55,9 @@ internal static class Settings
     public static bool PlaceNames => _placeNames?.Value ?? true;
     /// <summary>Your feet stop at the edge of deadly water (WaterGuard).</summary>
     public static bool WaterStop => _waterStop?.Value ?? false;
-    private static MelonPreferences_Entry<bool> _placeNames, _waterStop;
+    /// <summary>Say what the picture shows in the story scenes (Cutscenes).</summary>
+    public static bool SceneDescriptions => _scenes?.Value ?? true;
+    private static MelonPreferences_Entry<bool> _placeNames, _waterStop, _scenes;
 
     public static void Init()
     {
@@ -79,6 +81,8 @@ internal static class Settings
             "A tick at each of the eight compass points while the arrow keys turn you, high for north and low for south");
         _placeNames = cat.CreateEntry("PlaceNames", true, "Place names",
             "Say the name of a room or area when you walk into it");
+        _scenes = cat.CreateEntry("SceneDescriptions", true, "Scene descriptions",
+            "Say what can be seen in the story scenes: the lift ride, boss entrances, the ending and the credits");
         _waterStop = cat.CreateEntry("WaterStop", false, "Stop at deadly water",
             "Your feet stop at the edge of water that would kill you. You can still jump in");
         _keyRemap = cat.CreateEntry("KeyRemap", true, "Keyboard attack and block",

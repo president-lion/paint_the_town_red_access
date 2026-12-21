@@ -57,6 +57,9 @@ public sealed class Mod : MelonMod
         try { BeneathWatch.Tick(); }
         catch (Exception ex) { Log.Once("BeneathWatch", ex); }
 
+        try { Cutscenes.Tick(); }
+        catch (Exception ex) { Log.Once("Cutscenes", ex); }
+
         try { EnemyRadar.Tick(); }
         catch (Exception ex) { Log.Once("EnemyRadar", ex); }
 
@@ -118,6 +121,7 @@ public sealed class Mod : MelonMod
         Reset("EnemyRadar", EnemyRadar.OnSceneLoaded);
         Reset("Scanner", Scanner.OnSceneLoaded);
         Reset("BeneathWatch", BeneathWatch.OnSceneLoaded);
+        Reset("Cutscenes", Cutscenes.OnSceneLoaded);
         Reset("BeneathSpots", BeneathSpots.OnSceneLoaded);
         Reset("DangerProbe", DangerProbe.OnSceneLoaded);
         Reset("WaterGuard", WaterGuard.OnSceneLoaded);
