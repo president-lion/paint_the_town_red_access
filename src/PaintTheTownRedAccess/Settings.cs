@@ -87,8 +87,8 @@ internal static class Settings
             "Say what can be seen in the story scenes: the lift ride, boss entrances, the ending and the credits");
         _fight = cat.CreateEntry("FightSounds", true, "Fight sounds",
             "Sounds for enemies killed, knocked down, back up or close behind you, for being hurt, blocking, low health, an empty gun and running out of stamina");
-        _waterStop = cat.CreateEntry("WaterStop", false, "Stop at deadly water",
-            "Your feet stop at the edge of water that would kill you. You can still jump in");
+        _waterStop = cat.CreateEntry("WaterStop", true, "Stop at deadly water",
+            "Your feet stop at the edge of water that would kill you, and Space does nothing while a jump would land in it");
         _keyRemap = cat.CreateEntry("KeyRemap", true, "Keyboard attack and block",
             "G attacks, Y blocks, X drops (instead of G)");
         _hitBeep = cat.CreateEntry("HitBeep", true, "Swing-would-hit beep",
