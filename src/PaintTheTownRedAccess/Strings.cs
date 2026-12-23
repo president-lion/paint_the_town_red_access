@@ -84,6 +84,9 @@ internal static class Strings
     public const string NothingInReach = "nothing in reach";
     public const string Exit = "exit";
     public const string Person = "person";
+    public const string Wielding = "{0} wielding {1}";
+    public const string WithShield = "{0} with {1}";
+    public const string WieldingAndShield = "{0} wielding {1} and {2}";
     public const string ExitDoor = "exit door";
     public const string Door = "door";
     public const string EnemiesLeft = "{0} enemies left";

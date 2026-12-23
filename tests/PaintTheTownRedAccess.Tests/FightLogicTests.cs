@@ -3,6 +3,15 @@ using Xunit;
 
 public class FightLogicTests
 {
+    [Theory]
+    [InlineData(null, null, "person")]
+    [InlineData("machete", null, "person wielding machete")]
+    [InlineData(null, "wooden shield", "person with wooden shield")]
+    [InlineData("katana", "steel shield", "person wielding katana and steel shield")]
+    [InlineData(" ", "", "person")]
+    public void SaysWhatTheyHold(string weapon, string shield, string said) =>
+        Assert.Equal(said, FightLogic.Armed("person", weapon, shield));
+
     [Fact]
     public void DeathWinsOverAFall()
     {

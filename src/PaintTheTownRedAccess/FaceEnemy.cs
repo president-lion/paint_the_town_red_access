@@ -41,7 +41,7 @@ internal static class FaceEnemy
         p.SetRotation(Quaternion.Euler(0f, yaw, 0f));
         Log.Info("Face", $"turned to {best.gameObject.name} yaw {yaw:0}; view now {Game.View?.eulerAngles.y:0}");
 
-        var name = EnemyRadar.TypeName(best) + (best.IsDown() ? ", " + Strings.Down : "");
+        var name = EnemyRadar.Described(best) + (best.IsDown() ? ", " + Strings.Down : "");
         Speech.Say($"{name}, {Spatial.Distance(to.magnitude)}");
     }
 }

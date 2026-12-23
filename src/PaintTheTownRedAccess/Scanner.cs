@@ -284,7 +284,7 @@ internal static class Scanner
 
     private static string EnemyName(Enemy e)
     {
-        var name = EnemyRadar.TypeName(e);
+        var name = EnemyRadar.Described(e);
         if (e.IsDown()) name += ", " + Strings.Down;
         var rel = e.CurrentPlayerRelation;
         if (!EnemyRadar.Hostile(e))

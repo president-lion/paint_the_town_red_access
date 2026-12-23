@@ -46,6 +46,16 @@ internal static class EnemyRadar
         return type == Enemy.Type.Normal ? Strings.Person : TextClean.ThingName(type.ToString());
     }
 
+    /// <summary>The type name and what is in its hands: "person wielding sword and wooden shield".</summary>
+    public static string Described(Enemy e)
+    {
+        var w = e.weapon;
+        var sh = e.shield;
+        return FightLogic.Armed(TypeName(e),
+            w != null ? TextClean.ThingName(w.gameObject.name) : null,
+            sh != null ? TextClean.ThingName(sh.gameObject.name) : null);
+    }
+
     public static bool Hostile(Enemy e) =>
         e.IsFightingPlayer() || e.CurrentPlayerRelation == Enemy.PlayerRelation.Angry;
 

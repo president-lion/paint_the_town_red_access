@@ -41,6 +41,16 @@ internal static class FightLogic
     public static string Percent(float part) => ((int)MathF.Round(Math.Clamp(part, 0f, 1f) * 100f)).ToString();
 
     /// <summary>"machete, condition 80. 12 shots"; a gun's shots come first, it is the first thing to know.</summary>
+    /// <summary>"person wielding machete", "pirate with wooden shield", "person wielding katana and steel shield".</summary>
+    public static string Armed(string who, string weapon, string shield)
+    {
+        if (string.IsNullOrWhiteSpace(weapon)) weapon = null;
+        if (string.IsNullOrWhiteSpace(shield)) shield = null;
+        if (weapon != null && shield != null) return string.Format(Strings.WieldingAndShield, who, weapon, shield);
+        if (weapon != null) return string.Format(Strings.Wielding, who, weapon);
+        return shield != null ? string.Format(Strings.WithShield, who, shield) : who;
+    }
+
     public static string Weapon(string name, int? shots, bool endlessShots, float condition, bool unbreakable)
     {
         if (name == null) return Strings.Fists;
