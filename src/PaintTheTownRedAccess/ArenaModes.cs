@@ -37,11 +37,13 @@ internal static class ArenaModes
     private static int _realCount;
     private static float _nextLook;
     private static int _savedIndex = -1;
+    private static readonly Dictionary<IntPtr, int> _extended = new();
 
     public static void OnSceneLoaded()
     {
         _menu = null;
         _nextLook = 0f;
+        _extended.Clear(); // menu objects are new after a load
         Running = false;
     }
 
@@ -54,8 +56,11 @@ internal static class ArenaModes
         var sc = _menu?.challengeScroller;
         var labels = sc?.labels;
         if (labels == null || labels.Length == 0) return;
-        if (labels[labels.Length - 1] == Names[^1]) return; // already there
+        // Once per scroller object: the setter translates and may upper-case the names, so they can't be
+        // looked for reliably (the first build appended them every second).
+        if (_extended.TryGetValue(sc.Pointer, out var real)) { _realCount = real; return; }
         _realCount = labels.Length;
+        _extended[sc.Pointer] = _realCount;
         var all = new Il2CppStringArray(_realCount + Names.Length);
         for (var i = 0; i < _realCount; i++) all[i] = labels[i];
         for (var i = 0; i < Names.Length; i++) all[_realCount + i] = Names[i];
