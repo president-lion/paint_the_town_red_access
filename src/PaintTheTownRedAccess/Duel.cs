@@ -34,7 +34,7 @@ internal static class Duel
     private static float _throwAt = -100f;
     private static Vector3 _throwFrom;
     private static IntPtr _thrownW;
-    private static float _emptySince = -1f;
+    private static float _emptySince = -1f, _sentAt = -1f;
     private static float? _thrownDamage;
     private static readonly HashSet<IntPtr> _before = new();
     private static readonly List<float> _sweeps = new();
@@ -49,7 +49,7 @@ internal static class Duel
     public static void OnSceneLoaded()
     {
         if (_active) Finish(); // left in the middle (restart, quit)
-        _giveAt = _pendingUntil = _verifyAt = _nextAt = -1f;
+        _giveAt = _pendingUntil = _verifyAt = _nextAt = _sentAt = -1f;
         _sweeps.Clear();
         _tries = 0;
     }
@@ -290,6 +290,16 @@ internal static class Duel
                 fwd.y = 0f;
                 if (fwd.sqrMagnitude > 1e-4f) next.playerStartRotation = Quaternion.LookRotation(fwd);
             }
+            // The new opponent starts across the arena from you, not wherever the ring put them
+            // (03:53 one appeared 3 m away, the fight never began and you were stuck).
+            if (p != null && next.enemies.Count > 0)
+            {
+                var away = -p.transform.position; away.y = 0f;
+                if (away.sqrMagnitude < 1f) away = Vector3.forward;
+                var spot = away.normalized * 15f;
+                next.enemies[0].position = spot;
+                next.enemies[0].rotation = Quaternion.LookRotation(-spot);
+            }
             _challenge.fights[1] = next;
             _verifyAt = _pendingUntil = -1f; // a gift arriving now is dropped below: not a bad weapon
             ClearWeapons(p);
@@ -331,6 +341,17 @@ internal static class Duel
             Speech.Say(Strings.DuelNext, interrupt: false);
             Log.Info("Duel", "next opponent coming");
             Arena.Instance?.BeginNextWave();
+            _sentAt = now;
+        }
+        // Arena.CombatStarted is set by StartWave once the entrance is over. If it never comes, start it.
+        if (_sentAt > 0f && now - _sentAt > 15f)
+        {
+            _sentAt = -1f;
+            if (!Arena.CombatStarted && Arena.Instance != null)
+            {
+                Log.Info("Duel", "the fight had not started after 15 s: starting it");
+                Arena.Instance.StartWave();
+            }
         }
         // Empty hands for any other reason (knocked out of your hand when a block breaks, dropped):
         // 03:37 a flaming gladius vanished with no break or throw and the last minute was fists.
