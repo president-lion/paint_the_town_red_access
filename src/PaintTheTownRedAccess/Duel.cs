@@ -35,6 +35,7 @@ internal static class Duel
     private static Vector3 _throwFrom;
     private static IntPtr _thrownW;
     private static float _emptySince = -1f, _sentAt = -1f;
+    private static int _bestAtStart;
     private static float? _thrownDamage;
     private static readonly HashSet<IntPtr> _before = new();
     private static readonly List<float> _sweeps = new();
@@ -63,6 +64,7 @@ internal static class Duel
         for (var i = 0; i < 3; i++) c.fights.Add(NewFight(c.environmentMode, 0));
         _challenge = c;
         _score = new DuelScore();
+        _bestAtStart = ReadBest();
         _counted.Clear();
         _active = true;
         _lastHitDamage = null;
@@ -276,6 +278,7 @@ internal static class Duel
             _score.Kill(Arena.WaveTime, _lastHitDamage);
             Log.Info("Duel", $"kill {_score.Kills} in {Arena.WaveTime:0.0} s, weapon damage {(_lastHitDamage?.ToString("0.00") ?? "fists")}, score {_score.Total}");
             Speech.Say(string.Format(Strings.DuelKill, _score.Kills), interrupt: false);
+            SaveBest();
             if (Arena.CurrentFightIndex >= 1) Arena.CurrentFightIndex = 0;
             var next = NewFight(_challenge.environmentMode, _score.Kills);
             var was = DuelTiers.For(_score.Kills - 1).Level;
@@ -515,12 +518,24 @@ internal static class Duel
     private static void Finish()
     {
         _active = false;
-        var best = 0;
-        try { if (File.Exists(BestFile)) int.TryParse(File.ReadAllText(BestFile).Trim(), out best); } catch { }
+        var best = _bestAtStart;
+        SaveBest();
         Speech.Say(_score.Summary(best));
         Log.Info("Duel", $"over: {_score.Total} ({_score.Kills} kills, speed {_score.SpeedPoints}, weapons {_score.WeaponPoints}, " +
                          $"{_score.Blocks} blocks, {_score.ThrowHits} thrown {_score.ThrowPoints}, {_score.RunningHits} running), best was {best}");
-        if (_score.Total > best)
-            try { File.WriteAllText(BestFile, _score.Total.ToString()); } catch (Exception ex) { Log.Error("Duel", "best not saved: " + ex.Message); }
+    }
+
+    private static int ReadBest()
+    {
+        var best = 0;
+        try { if (File.Exists(BestFile)) int.TryParse(File.ReadAllText(BestFile).Trim(), out best); } catch { }
+        return best;
+    }
+
+    /// <summary>Kept after every kill too, so a run closed with the game still counts (03:53: 5536 was lost).</summary>
+    private static void SaveBest()
+    {
+        if (_score.Total <= ReadBest()) return;
+        try { File.WriteAllText(BestFile, _score.Total.ToString()); } catch (Exception ex) { Log.Error("Duel", "best not saved: " + ex.Message); }
     }
 }
