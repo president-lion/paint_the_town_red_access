@@ -118,6 +118,11 @@ internal static class Strings
     public const string DuelNext = "next opponent coming";
     public const string HitLine = "{0} their {1}";
     public const string HitNice = "nice! ";
+    public const string DeathSever = "nice! you cut their {0} off!";
+    public const string DeathHeadPop = "nice! you popped their head!";
+    public const string DeathExplode = "nice! you blew them to pieces!";
+    public const string DeathFire = "they burned to death";
+    public const string DeathPoison = "the poison finished them";
     public const string DuelOver = "the 1 vs 1 man is over. score {0}: {1} kills, {2} points for speed, {3} for weapons, {4} blocks, {5} thrown hits, {6} running hits.";
     public const string DuelNewBest = "a new best, beating {0}.";
     public const string DuelFirstBest = "your first score.";

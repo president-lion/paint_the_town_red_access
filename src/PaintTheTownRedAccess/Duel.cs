@@ -36,6 +36,7 @@ internal static class Duel
     private static Vector3 _throwFrom;
     private static float? _thrownDamage;
     private static readonly HashSet<IntPtr> _before = new();
+    private static readonly List<float> _sweeps = new();
     private static WeaponInfo _given;
     private static string _givenName;
     private static float _verifyAt = -1f;
@@ -47,6 +48,7 @@ internal static class Duel
     {
         if (_active) Finish(); // left in the middle (restart, quit)
         _giveAt = _pendingUntil = _verifyAt = _nextAt = -1f;
+        _sweeps.Clear();
         _tries = 0;
     }
 
@@ -129,7 +131,12 @@ internal static class Duel
             __instance.waveComplete = true; // Update stays out until BeginNextFight clears it
             // The next opponent waits until the new weapon is in your hand (3 s at least, 8 s at most),
             // so you are not hit while still empty-handed or getting up.
-            _giveAt = Time.unscaledTime + 0.8f;
+            // The dead enemy lets go of their weapon a moment after dying: sweep again before the gift.
+            _sweeps.Clear();
+            _sweeps.Add(Time.unscaledTime + 0.3f);
+            _sweeps.Add(Time.unscaledTime + 0.7f);
+            _sweeps.Add(Time.unscaledTime + 1.1f);
+            _giveAt = Time.unscaledTime + 1.3f;
             _nextAt = Time.unscaledTime + 3f;
             _nextLatest = Time.unscaledTime + 8f;
             return false;
@@ -150,6 +157,7 @@ internal static class Duel
         }
         if (Game.InPlay && PlayerDead) { Finish(); return; }
 
+        if (_sweeps.Count > 0 && now >= _sweeps[0]) { _sweeps.RemoveAt(0); ClearWeapons(null); }
         if (_verifyAt > 0f && now >= _verifyAt) Verify(p);
         if (_nextAt > 0f && now >= _nextAt && p != null
             && (p.weaponAttack?.currentWeapon != null || now >= _nextLatest))
@@ -242,11 +250,12 @@ internal static class Duel
         var n = 0;
         foreach (var w in UnityEngine.Object.FindObjectsOfType<Weapon>())
         {
-            if (w == null || InPlayer(w) || w.GetComponentInParent<Enemy>() is { } e && !e.IsDead()) continue;
+            if (w == null || InPlayer(w) || (w.held && w.wasLastHeldByThisPlayer)
+                || w.GetComponentInParent<Enemy>() is { } e && !e.IsDead()) continue;
             UnityEngine.AddressableAssets.Addressables.ReleaseInstance(w.gameObject);
             n++;
         }
-        Log.Info("Duel", $"cleared {n} weapons");
+        if (n > 0 || p != null) Log.Info("Duel", $"cleared {n} weapons");
     }
 
     /// <summary>From WeaponEvents: the weapon in your hand broke.</summary>

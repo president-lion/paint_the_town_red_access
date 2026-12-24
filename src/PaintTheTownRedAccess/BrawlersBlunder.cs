@@ -33,8 +33,11 @@ internal static class BrawlersBlunder
     /// The type is only the clothes; enemyType is the body that is spawned (log: BossNecromancer, CrystalCrab), and monsters and
     /// Beneath bosses often keep an ordinary person's type.
     /// </summary>
+    // CharacterManager.ResetPlayerRelations makes every faction angry at you except
+    // SpecialFriendlyFaction (26), which is friendly: those are the challenges' allies and stay out.
     private static bool IsOrdinary(Arena.ChallengeEnemy e) =>
-        Ordinary.Contains(e.type) && e.enemyType == Enemy.Type.Normal && e.bodyType == Enemy.BodyType.Normal;
+        Ordinary.Contains(e.type) && e.enemyType == Enemy.Type.Normal && e.bodyType == Enemy.BodyType.Normal
+        && e.faction != CharacterManager.SpecialFriendlyFaction && !e.dontAttackPlayerFirst;
 
     private static readonly System.Random _rnd = new();
     private static readonly List<WeaponInfo> _weaponPool = new();
