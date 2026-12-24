@@ -262,7 +262,8 @@ internal static class Duel
             if (PlayerDead) { Finish(); return true; }
             // Arena.Update also calls EndWave before the fight's enemy has spawned (seen after Retry:
             // "kill 1 in 0.0 s", then a second fight on top of the first). No kill without a fight.
-            if (Arena.WaveTime < 1f) return false;
+            // Arena.Update has already called StopCombat and set ArenaEnd before EndWave: undo that when it is not a kill.
+            if (Arena.WaveTime < 1f) { NotEnded(); return false; }
             // ...and also with WaveTime just past 1 s (03:22:59 "kill 2 in 1.0 s", then two people at once):
             // enemies[] still held only the last opponent, already counted. A kill needs someone new dead.
             var fresh = false;
@@ -270,7 +271,7 @@ internal static class Duel
             if (arr != null)
                 foreach (var en in arr)
                     if (en != null && !_counted.Contains(en.Pointer) && en.IsDead()) fresh = true;
-            if (!fresh) return false;
+            if (!fresh) { NotEnded(); return false; }
             if (arr != null) foreach (var en in arr) if (en != null) _counted.Add(en.Pointer);
             // The old enemy may still be in the arena's list until the next fight is set up: one kill per fight.
             if (Time.unscaledTime < _quietUntil) { __instance.waveComplete = true; return false; }
@@ -312,6 +313,7 @@ internal static class Duel
             // Left set, the stall check below could never see a stuck entrance (17:45 run: stuck 50 s).
             Arena.CombatStarted = false;
             _watchFrom = -1f;
+            _sentAt = -1f; // a quick kill must not leave the entrance check running into the next gap (18:02:57)
             // The next opponent waits until the new weapon is in your hand (3 s at least, 8 s at most),
             // so you are not hit while still empty-handed or getting up.
             // The dead enemy lets go of their weapon a moment after dying: sweep again before the gift.
@@ -396,6 +398,13 @@ internal static class Duel
         if (now - _stallRefAt < 8f) return;
         _stallRefAt = -1f;
         ForceStart(Arena.Instance, "opponent has not moved for 8 s", true);
+    }
+
+    /// <summary>EndWave skipped as no kill: Arena.Update's StopCombat and ArenaEnd = true undone.</summary>
+    private static void NotEnded()
+    {
+        GameManager.ArenaEnd = false;
+        if (Arena.CombatStarted) EntityManager.StartCombat();
     }
 
     public static void Tick()

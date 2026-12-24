@@ -69,6 +69,7 @@ internal static class ArenaModes
     }
 
     private static float _nextHostile;
+    private const int SpecialFriendlyFaction = 26; // CharacterManager.SpecialFriendlyFaction
 
     /// <summary>
     /// In a mod challenge nobody is on your side. Enemy.CurrentPlayerRelation is
@@ -77,11 +78,23 @@ internal static class ArenaModes
     /// </summary>
     public static void KeepHostile()
     {
-        if (!Running || !Game.InPlay || Time.unscaledTime < _nextHostile) return;
-        _nextHostile = Time.unscaledTime + 0.5f;
+        if (!Running) return;
         var list = CharacterManager.enemies;
-        var rel = CharacterManager.FactionRelations;
         if (list == null) return;
+        // Arena.Update counts a living enemy of SpecialFriendlyFaction (26) as dead. With such an opponent it
+        // decided every frame that everyone was dead: StopCombat and GameManager.ArenaEnd, so you could not
+        // move and the opponent never fought (18:02 log: arenaEnd True, combatStarted True, 15 s into the fight).
+        // Move them to faction 0 (Angry after ResetPlayerRelations) at once, every frame, entrance or not.
+        foreach (var e in list)
+            if (e != null && !e.IsDead() && e.faction == SpecialFriendlyFaction)
+            {
+                e.faction = 0;
+                Log.Info("Arena", $"{e.gameObject.name} was in the friendly faction: moved to faction 0");
+            }
+        // Making anyone else angry waits for the entrance to end, so nobody hits you while you are held still.
+        if (!Game.InPlay || !Arena.CombatStarted || Time.unscaledTime < _nextHostile) return;
+        _nextHostile = Time.unscaledTime + 0.5f;
+        var rel = CharacterManager.FactionRelations;
         foreach (var e in list)
         {
             if (e == null || e.IsDead() || e.CurrentPlayerRelation == Enemy.PlayerRelation.Angry) continue;
