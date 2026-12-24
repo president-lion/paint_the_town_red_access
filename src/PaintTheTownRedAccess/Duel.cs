@@ -10,12 +10,12 @@ namespace PaintTheTownRedAccess;
 /// weapon from the real challenges; you get a random weapon in your hand at the start of every fight
 /// and again whenever the one you hold breaks. Two spare weapons lie on the floor to throw.
 ///
-/// Endless on the arena's own fight flow: the challenge has three fights. EndWave (when the enemy is
-/// dead; Arena.Update calls it, also when you die) moves CurrentFightIndex back from 1 to 0, so the
-/// next fight is always fights[1], which gets a fresh enemy each time; the third is never reached and
-/// the challenge never counts as finished. When the game shows its result panel between fights
-/// (WinLoseUI.arenaShow), BeginNextWave - what its "next wave" button calls - starts the next one
-/// a second later. When you die the score is read out (DuelScore) and the best kept in duel_best.txt.
+/// Endless on the arena's own fight flow: the challenge has three fights. When the enemy is dead
+/// Arena.Update calls EndWave; the duel skips it (no cleanup, result panel or "next wave" button),
+/// moves CurrentFightIndex back from 1 to 0 and calls BeginNextWave at once, so the next fight is
+/// always fights[1], rebuilt each time with a fresh enemy and your current spot as the start; the
+/// third is never reached. When you die EndWave runs as usual, and the score is read out
+/// (DuelScore) and the best kept in duel_best.txt.
 /// </summary>
 internal static class Duel
 {
@@ -26,24 +26,26 @@ internal static class Duel
     private static readonly List<WeaponInfo> _weapons = new();
     private static Arena.Challenge _challenge;
     private static DuelScore _score = new();
-    private static bool _active, _waitNext;
-    private static float _panelSince = -1f, _giveAt = -1f, _pendingUntil = -1f;
+    private static bool _active;
+    private static float _giveAt = -1f, _pendingUntil = -1f, _quietUntil;
     private static Vector3 _pending, _lastPos;
     private static float _speed, _lastHit;
     private static float? _lastHitDamage;
     private static float _throwAt = -100f;
     private static Vector3 _throwFrom;
     private static float? _thrownDamage;
-    private static WinLoseUI _winLose;
+    private static WeaponInfo _given;
+    private static string _givenName;
+    private static float _verifyAt = -1f;
+    private static int _tries;
 
     private static string BestFile => Path.Combine(Log.Dir, "duel_best.txt");
 
     public static void OnSceneLoaded()
     {
         if (_active) Finish(); // left in the middle (restart, quit)
-        _winLose = null;
-        _waitNext = false;
-        _panelSince = _giveAt = _pendingUntil = -1f;
+        _giveAt = _pendingUntil = _verifyAt = -1f;
+        _tries = 0;
     }
 
     /// <summary>The challenge for Arena.StartChallenge: three one-enemy fights.</summary>
@@ -52,7 +54,7 @@ internal static class Duel
         _enemies.Clear();
         _weapons.Clear();
         if (!BrawlersBlunder.Pool(arena, _enemies, _weapons)) return null;
-        _weapons.RemoveAll(w => w.assetRef == null);
+        _weapons.RemoveAll(w => w.assetRef == null || w.isShield);
         if (_weapons.Count == 0) return null;
 
         var c = new Arena.Challenge { environmentMode = _rnd.Next(2), fights = new Il2CppList.List<Arena.Challenge.Fight>() };
@@ -60,7 +62,6 @@ internal static class Duel
         _challenge = c;
         _score = new DuelScore();
         _active = true;
-        _waitNext = false;
         _lastHitDamage = null;
         _giveAt = Time.unscaledTime + 3f;
         Speech.Say(Strings.DuelStart, interrupt: false);
@@ -106,19 +107,37 @@ internal static class Duel
     [HarmonyPatch(typeof(Arena), nameof(Arena.EndWave))]
     private static class WaveEnd
     {
-        private static void Prefix(Arena __instance)
+        /// <summary>
+        /// A kill: instead of the game's end of wave (cleanup, result panel, "next wave" button) the next
+        /// fight starts at once through BeginNextWave, as that button would. You stay where you are.
+        /// </summary>
+        private static bool Prefix(Arena __instance)
         {
             if (!_active || __instance.currentChallenge == null || _challenge == null
-                || __instance.currentChallenge.Pointer != _challenge.Pointer) return;
-            if (PlayerDead) { Finish(); return; }
+                || __instance.currentChallenge.Pointer != _challenge.Pointer) return true;
+            if (PlayerDead) { Finish(); return true; }
+            // The old enemy may still be in the arena's list until the next fight is set up: one kill per fight.
+            if (Time.unscaledTime < _quietUntil) { __instance.waveComplete = true; return false; }
+            _quietUntil = Time.unscaledTime + 2f;
 
             _score.Kill(Arena.WaveTime, _lastHitDamage);
             Log.Info("Duel", $"kill {_score.Kills} in {Arena.WaveTime:0.0} s, weapon damage {(_lastHitDamage?.ToString("0.00") ?? "fists")}, score {_score.Total}");
             Speech.Say(string.Format(Strings.DuelKill, _score.Kills), interrupt: false);
             if (Arena.CurrentFightIndex >= 1) Arena.CurrentFightIndex = 0;
-            _challenge.fights[1] = NewFight(_challenge.environmentMode);
-            _waitNext = true;
-            _panelSince = -1f;
+            var next = NewFight(_challenge.environmentMode);
+            var p = Game.Player;
+            if (p != null)
+            {
+                next.playerStartPosition = p.transform.position;
+                var fwd = Game.View != null ? Game.View.forward : p.transform.forward;
+                fwd.y = 0f;
+                if (fwd.sqrMagnitude > 1e-4f) next.playerStartRotation = Quaternion.LookRotation(fwd);
+            }
+            _challenge.fights[1] = next;
+            __instance.waveComplete = true; // Update stays out until BeginNextFight clears it
+            __instance.BeginNextWave();
+            _giveAt = Time.unscaledTime + 3f;
+            return false;
         }
     }
 
@@ -134,21 +153,9 @@ internal static class Duel
             _speed = Time.deltaTime > 0f ? d.magnitude / Time.deltaTime : 0f;
             _lastPos = pos;
         }
-        if (Game.InPlay && PlayerDead && !_waitNext) { Finish(); return; }
+        if (Game.InPlay && PlayerDead) { Finish(); return; }
 
-        if (_waitNext)
-        {
-            _winLose ??= UnityEngine.Object.FindObjectOfType<WinLoseUI>();
-            if (_winLose == null || !_winLose.arenaShow) return;
-            if (_panelSince < 0f) _panelSince = now;
-            if (now - _panelSince < 1f) return;
-            _waitNext = false;
-            Arena.Instance?.BeginNextWave();
-            _giveAt = now + 3f;
-            Log.Info("Duel", "next opponent");
-            return;
-        }
-
+        if (_verifyAt > 0f && now >= _verifyAt) Verify(p);
         if (_giveAt > 0f && now >= _giveAt && Game.InPlay && !PlayerDead) { _giveAt = -1f; Give(p); }
         if (_pendingUntil > 0f) TakePending(p, now);
     }
@@ -158,6 +165,7 @@ internal static class Duel
     {
         if (p == null || p.weaponAttack?.currentWeapon != null) return;
         var info = RandomWeapon();
+        _given = info;
         var fwd = Game.View != null ? Game.View.forward : p.transform.forward;
         fwd.y = 0f;
         _pending = p.transform.position + fwd.normalized * 0.7f + Vector3.up * 1.2f;
@@ -180,9 +188,34 @@ internal static class Duel
         _pendingUntil = -1f;
         if (p.weaponAttack?.currentWeapon != null) return; // you picked something up yourself meanwhile
         p.PickUpWeapon(best);
-        var name = TextClean.ThingName(best.gameObject.name);
-        Speech.Say(string.Format(Strings.DuelGot, name), interrupt: false);
+        _givenName = TextClean.ThingName(best.gameObject.name);
+        _verifyAt = now + 0.5f;
         Log.Info("Duel", $"gave {best.gameObject.name}, maxDamage {best.maxDamage:0.00}");
+    }
+
+    /// <summary>
+    /// Half a second after a gift: is it really in your hand? Some entries of the challenges' weapon
+    /// lists are not hand weapons (BigFireballWeapon left the player with fists); those are struck off
+    /// and another is given, up to three tries.
+    /// </summary>
+    private static void Verify(PTTRPlayer p)
+    {
+        _verifyAt = -1f;
+        if (p == null) return;
+        if (p.weaponAttack?.currentWeapon != null)
+        {
+            _tries = 0;
+            Speech.Say(string.Format(Strings.DuelGot, _givenName), interrupt: false);
+            return;
+        }
+        if (_given != null)
+        {
+            var id = _given.weaponTypeID;
+            var removed = _weapons.RemoveAll(w => w.weaponTypeID == id);
+            Log.Info("Duel", $"{_givenName} did not stay in the hand: struck off ({removed} entries)");
+        }
+        if (++_tries <= 3 && _weapons.Count > 0) Give(p);
+        else _tries = 0;
     }
 
     /// <summary>From WeaponEvents: the weapon in your hand broke.</summary>
@@ -236,7 +269,6 @@ internal static class Duel
     private static void Finish()
     {
         _active = false;
-        _waitNext = false;
         var best = 0;
         try { if (File.Exists(BestFile)) int.TryParse(File.ReadAllText(BestFile).Trim(), out best); } catch { }
         Speech.Say(_score.Summary(best));
