@@ -307,6 +307,9 @@ internal static class Duel
             _verifyAt = _pendingUntil = -1f; // a gift arriving now is dropped below: not a bad weapon
             ClearWeapons(p);
             __instance.waveComplete = true; // Update stays out until BeginNextFight clears it
+            // EndWave would clear this; the Entrances routine sets it again when the next fight really starts.
+            // Left set, the stall check below could never see a stuck entrance (17:45 run: stuck 50 s).
+            Arena.CombatStarted = false;
             // The next opponent waits until the new weapon is in your hand (3 s at least, 8 s at most),
             // so you are not hit while still empty-handed or getting up.
             // The dead enemy lets go of their weapon a moment after dying: sweep again before the gift.
@@ -319,6 +322,41 @@ internal static class Duel
             _nextLatest = Time.unscaledTime + 8f;
             return false;
         }
+    }
+
+    /// <summary>
+    /// The end of Arena.Entrances by hand, as the game's own ForceStartWave does it: give back control,
+    /// mark combat started, StartCombat (everyone angry), black bars out, and let the opponent move and
+    /// avoid. An opponent still standing in the gate tunnel (gates at 21.7 to 31 m) is brought inside.
+    /// </summary>
+    private static void ForceStart(Arena arena)
+    {
+        var where = "";
+        try
+        {
+            PTTRPlayer.CanControl = true;
+            Arena.CombatStarted = true;
+            EntityManager.StartCombat();
+            UnityEngine.Object.FindObjectOfType<ArenaChallengeIcons>()?.BlackBarsOut();
+            var arr = arena.enemies;
+            if (arr != null)
+                foreach (var en in arr)
+                {
+                    if (en == null || en.IsDead()) continue;
+                    en.DoAvoidance = true;
+                    if (en.navMeshAgent != null) en.navMeshAgent.applyGravity = true;
+                    var pos = en.transform.position;
+                    var flat = new Vector3(pos.x, 0f, pos.z);
+                    where = $" opponent at {flat.magnitude:0.0} m from the centre";
+                    if (flat.magnitude > 18f)
+                    {
+                        en.Teleport(flat.normalized * 12f + Vector3.up * pos.y, true);
+                        where += ", brought inside";
+                    }
+                }
+        }
+        catch (Exception ex) { Log.Error("Duel", "force start: " + ex.Message); }
+        Log.Info("Duel", "the fight had not started after 16 s: started it" + where);
     }
 
     public static void Tick()
@@ -346,15 +384,12 @@ internal static class Duel
             Arena.Instance?.BeginNextWave();
             _sentAt = now;
         }
-        // Arena.CombatStarted is set by StartWave once the entrance is over. If it never comes, start it.
-        if (_sentAt > 0f && now - _sentAt > 15f)
+        // Arena.CombatStarted is set at the end of the Entrances routine (you are frozen and the opponent
+        // walks in through a gate; about 10 s). If it never comes, finish the entrance ourselves.
+        if (_sentAt > 0f && now - _sentAt > 16f)
         {
             _sentAt = -1f;
-            if (!Arena.CombatStarted && Arena.Instance != null)
-            {
-                Log.Info("Duel", "the fight had not started after 15 s: starting it");
-                Arena.Instance.StartWave();
-            }
+            if (!Arena.CombatStarted && Arena.Instance != null) ForceStart(Arena.Instance);
         }
         // Empty hands for any other reason (knocked out of your hand when a block breaks, dropped):
         // 03:37 a flaming gladius vanished with no break or throw and the last minute was fists.
