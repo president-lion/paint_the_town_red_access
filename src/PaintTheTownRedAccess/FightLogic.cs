@@ -82,4 +82,25 @@ internal static class FightLogic
         if (neutral > 0) s += ", " + string.Format(Strings.SomeNeutral, neutral);
         return s;
     }
+
+    public enum Swing { Normal, Heavy, Lethal }
+
+    /// <summary>Block strength of a guard: WeaponBase.StandardBlockStrength 0.129 times the item's blockStrength (GetPunched).</summary>
+    public const float StandardBlockStrength = 0.129f;
+
+    /// <summary>A hit through your guard of this much health or more is called heavy.</summary>
+    public const float HeavyThrough = 0.3f;
+
+    /// <summary>
+    /// How bad an attack that is starting would be if you only block it: the blow this attacker is
+    /// expected to deal, less what a block takes off (GetPunched: damage - 0.129 * blockStrength).
+    /// Lethal when what gets through would empty your health.
+    /// </summary>
+    public static Swing Danger(float expected, float blockStrength, float health)
+    {
+        if (expected <= 0f) return Swing.Normal;
+        var through = expected - StandardBlockStrength * blockStrength;
+        if (through >= health) return Swing.Lethal;
+        return through >= HeavyThrough ? Swing.Heavy : Swing.Normal;
+    }
 }

@@ -85,3 +85,16 @@ public class FightLogicTests
         Assert.Equal(2.5f, FightLogic.LowHealthVolume(0f, 0.3f), 3);
     }
 }
+
+public class SwingDangerTests
+{
+    [Theory]
+    [InlineData(0f, 1f, 1f, 0)]
+    [InlineData(0.27f, 1f, 1f, 0)]
+    [InlineData(0.46f, 1f, 1f, 1)]
+    [InlineData(1.5f, 1f, 1f, 2)]
+    [InlineData(0.46f, 1f, 0.3f, 2)]
+    [InlineData(0.46f, 2f, 1f, 0)]
+    public void WarnsWhenABlockWontSaveYou(float expected, float guard, float health, int want) =>
+        Assert.Equal(want, (int)FightLogic.Danger(expected, guard, health));
+}

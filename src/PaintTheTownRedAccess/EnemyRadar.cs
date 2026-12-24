@@ -31,7 +31,7 @@ internal static class EnemyRadar
     private static readonly List<Seen> _seen = new();
     private static float _nextLog;
 
-    public static void OnSceneLoaded() => _tracks.Clear();
+    public static void OnSceneLoaded() { _tracks.Clear(); _hitsOf.Clear(); }
 
     public static void Toggle()
     {
@@ -70,6 +70,52 @@ internal static class EnemyRadar
         return FightLogic.Armed(TypeName(e),
             w != null ? TextClean.ThingName(w.gameObject.name) : null,
             sh != null ? TextClean.ThingName(sh.gameObject.name) : null);
+    }
+
+    // ---- How hard someone hits: learned from their blows (CombatLog), so an attack that is starting can
+    //      warn when blocking will not save you ----
+
+    private static readonly Dictionary<IntPtr, float> _hitsOf = new();
+    private static readonly Dictionary<string, float> _hitsOfKind = new();
+
+    private static string KindKey(Enemy e) => TypeName(e) + "|" + (e.weapon != null ? e.weapon.gameObject.name : "");
+
+    /// <summary>From CombatLog: the damage of a blow this enemy aimed at you.</summary>
+    public static void Learn(Enemy e, float damage)
+    {
+        if (e == null || damage <= 0f) return;
+        if (!_hitsOf.TryGetValue(e.Pointer, out var d) || damage > d) _hitsOf[e.Pointer] = damage;
+        var k = KindKey(e);
+        if (!_hitsOfKind.TryGetValue(k, out d) || damage > d) _hitsOfKind[k] = damage;
+    }
+
+    /// <summary>
+    /// The blow expected from this enemy: their own hardest so far, else the hardest from the same kind
+    /// with the same weapon, else for big guys 1.35 (logged: 1.35 and 1.5, each emptying full health
+    /// through a block); 0 when unknown.
+    /// </summary>
+    private static float Expected(Enemy e)
+    {
+        if (_hitsOf.TryGetValue(e.Pointer, out var d)) return d;
+        if (_hitsOfKind.TryGetValue(KindKey(e), out d)) return d;
+        return e.thisEnemyType == Enemy.Type.BigGuy ? 1.35f : 0f;
+    }
+
+    private static Cues.Cue AttackCue(Enemy e)
+    {
+        try
+        {
+            var p = Game.Player;
+            if (p == null) return Cues.Cue.Attack;
+            var wa = p.weaponAttack;
+            var guard = wa?.currentShield != null ? wa.currentShield.blockStrength
+                      : wa?.currentWeapon != null ? wa.currentWeapon.blockStrength : 1f;
+            var danger = FightLogic.Danger(Expected(e), guard, p.health);
+            if (danger == FightLogic.Swing.Normal) return Cues.Cue.Attack;
+            Log.Info("Fight", $"{danger} swing from {TypeName(e)}: expected {Expected(e):0.00}, guard {guard:0.00}, health {p.health:0.00}");
+            return danger == FightLogic.Swing.Lethal ? Cues.Cue.AttackLethal : Cues.Cue.AttackHeavy;
+        }
+        catch { return Cues.Cue.Attack; }
     }
 
     public static bool Hostile(Enemy e) =>
@@ -122,7 +168,7 @@ internal static class EnemyRadar
 
             // Attack warning: the moment an enemy that is after you starts an attack.
             var attacking = s.Fighting && s.Enemy.IsAttacking();
-            if (attacking && !t.WasAttacking) Cues.Play(Cues.Cue.Attack, place);
+            if (attacking && !t.WasAttacking) Cues.Play(AttackCue(s.Enemy), place);
             t.WasAttacking = attacking;
 
             if (s.Enemy.IsDown() || voices++ >= MaxVoices || now < t.NextPing) continue;

@@ -8,7 +8,7 @@ namespace PaintTheTownRedAccess;
 internal static class Cues
 {
     public enum Cue { Enemy, Attack, Reach, Beacon, Arrive, Edge, Danger, Hit, Break, Trap, Drop, Bump, PathWall, PathOpen, PathDoor, Compass,
-                      Kill, Down, GetUp, Behind, Hurt, Blocked, LowHealth, Empty, Tired }
+                      Kill, Down, GetUp, Behind, Hurt, Blocked, LowHealth, Empty, Tired, AttackHeavy, AttackLethal }
 
     private static readonly Dictionary<Cue, IntPtr> _sounds = new();
     private static bool _loaded;
@@ -25,6 +25,15 @@ internal static class Cues
         Cue.Attack => WavSynth.Concat(WavSynth.Tone(900, 1300, 0.06f, WavSynth.Wave.Square, 4f),
                                       WavSynth.Silence(0.02f),
                                       WavSynth.Tone(1100, 1600, 0.06f, WavSynth.Wave.Square, 4f)),
+        // An attack starting that a block will not stop: a low growl rising into the double blip...
+        Cue.AttackHeavy => WavSynth.Concat(WavSynth.Tone(220, 330, 0.12f, WavSynth.Wave.Square, 2f),
+                                           WavSynth.Tone(900, 1300, 0.06f, WavSynth.Wave.Square, 4f),
+                                           WavSynth.Silence(0.02f),
+                                           WavSynth.Tone(1100, 1600, 0.06f, WavSynth.Wave.Square, 4f)),
+        // ...and one that would kill you through your block: a fast falling siren, three times. Get out of the way.
+        Cue.AttackLethal => WavSynth.Concat(WavSynth.Tone(1800, 700, 0.09f, WavSynth.Wave.Square, 1.5f),
+                                            WavSynth.Tone(1800, 700, 0.09f, WavSynth.Wave.Square, 1.5f),
+                                            WavSynth.Tone(1800, 700, 0.09f, WavSynth.Wave.Square, 1.5f)),
         // A swing now would hit someone (HitCheck, every 100 ms).
         Cue.Reach => WavSynth.Tone(1500, 1500, 0.04f, WavSynth.Wave.Sine, 6f),
         Cue.Beacon => WavSynth.Tone(1320, 1320, 0.05f, WavSynth.Wave.Sine, 5f),
