@@ -37,6 +37,7 @@ internal static class Duel
     private static float? _thrownDamage;
     private static readonly HashSet<IntPtr> _before = new();
     private static readonly List<float> _sweeps = new();
+    private static readonly HashSet<IntPtr> _counted = new();
     private static WeaponInfo _given;
     private static string _givenName;
     private static float _verifyAt = -1f;
@@ -61,6 +62,7 @@ internal static class Duel
         for (var i = 0; i < 3; i++) c.fights.Add(NewFight(c.environmentMode, 0));
         _challenge = c;
         _score = new DuelScore();
+        _counted.Clear();
         _active = true;
         _lastHitDamage = null;
         _giveAt = Time.unscaledTime + 3f;
@@ -257,6 +259,15 @@ internal static class Duel
             // Arena.Update also calls EndWave before the fight's enemy has spawned (seen after Retry:
             // "kill 1 in 0.0 s", then a second fight on top of the first). No kill without a fight.
             if (Arena.WaveTime < 1f) return false;
+            // ...and also with WaveTime just past 1 s (03:22:59 "kill 2 in 1.0 s", then two people at once):
+            // enemies[] still held only the last opponent, already counted. A kill needs someone new dead.
+            var fresh = false;
+            var arr = __instance.enemies;
+            if (arr != null)
+                foreach (var en in arr)
+                    if (en != null && !_counted.Contains(en.Pointer) && en.IsDead()) fresh = true;
+            if (!fresh) return false;
+            if (arr != null) foreach (var en in arr) if (en != null) _counted.Add(en.Pointer);
             // The old enemy may still be in the arena's list until the next fight is set up: one kill per fight.
             if (Time.unscaledTime < _quietUntil) { __instance.waveComplete = true; return false; }
             _quietUntil = Time.unscaledTime + 2f;
