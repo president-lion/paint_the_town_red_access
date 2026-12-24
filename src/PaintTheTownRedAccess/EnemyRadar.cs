@@ -39,11 +39,27 @@ internal static class EnemyRadar
         Speech.Say(Settings.Radar ? Strings.RadarOn : Strings.RadarOff);
     }
 
-    /// <summary>Enemy.Type as words: Normal (the ordinary brawlers) is "person", BigGuy "big guy".</summary>
+    /// <summary>
+    /// Who someone is. Monsters by Enemy.Type ("tentacle mutant"); people by the game's own appearance
+    /// (Enemy.eAppearance: "biker", "disco boss", "Blackbeard"), marked big, muscle, peg leg or hook hand
+    /// from their type; "person" when the look has no name.
+    /// </summary>
     public static string TypeName(Enemy e)
     {
         var type = e.thisEnemyType;
-        return type == Enemy.Type.Normal ? Strings.Person : TextClean.ThingName(type.ToString());
+        var human = type is Enemy.Type.Normal or Enemy.Type.BigGuy or Enemy.Type.Muscles
+            or Enemy.Type.PegLeg or Enemy.Type.HookHand or Enemy.Type.BeneathHuman;
+        if (!human) return TextClean.ThingName(type.ToString());
+        var who = EnemyNames.ForAppearance(e.eAppearance.ToString());
+        if (who == null) return type == Enemy.Type.Normal ? Strings.Person : TextClean.ThingName(type.ToString());
+        return type switch
+        {
+            Enemy.Type.BigGuy when !who.Contains("big") && !who.Contains("boss") && !who.StartsWith("Blackbeard") => string.Format(Strings.WhoBig, who),
+            Enemy.Type.Muscles when !who.Contains("muscle") => string.Format(Strings.WhoMuscle, who),
+            Enemy.Type.PegLeg => string.Format(Strings.WhoPegLeg, who),
+            Enemy.Type.HookHand => string.Format(Strings.WhoHookHand, who),
+            _ => who,
+        };
     }
 
     /// <summary>The type name and what is in its hands: "person wielding sword and wooden shield".</summary>
