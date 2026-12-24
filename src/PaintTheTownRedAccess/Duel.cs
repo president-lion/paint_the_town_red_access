@@ -34,7 +34,8 @@ internal static class Duel
     private static float _throwAt = -100f;
     private static Vector3 _throwFrom;
     private static IntPtr _thrownW;
-    private static float _emptySince = -1f, _sentAt = -1f;
+    private static float _emptySince = -1f, _sentAt = -1f, _watchFrom = -1f, _stallRefAt = -1f;
+    private static Vector3 _stallRef;
     private static int _bestAtStart;
     private static float? _thrownDamage;
     private static readonly HashSet<IntPtr> _before = new();
@@ -50,7 +51,7 @@ internal static class Duel
     public static void OnSceneLoaded()
     {
         if (_active) Finish(); // left in the middle (restart, quit)
-        _giveAt = _pendingUntil = _verifyAt = _nextAt = _sentAt = -1f;
+        _giveAt = _pendingUntil = _verifyAt = _nextAt = _sentAt = _watchFrom = -1f;
         _sweeps.Clear();
         _tries = 0;
     }
@@ -310,6 +311,7 @@ internal static class Duel
             // EndWave would clear this; the Entrances routine sets it again when the next fight really starts.
             // Left set, the stall check below could never see a stuck entrance (17:45 run: stuck 50 s).
             Arena.CombatStarted = false;
+            _watchFrom = -1f;
             // The next opponent waits until the new weapon is in your hand (3 s at least, 8 s at most),
             // so you are not hit while still empty-handed or getting up.
             // The dead enemy lets go of their weapon a moment after dying: sweep again before the gift.
@@ -329,11 +331,17 @@ internal static class Duel
     /// mark combat started, StartCombat (everyone angry), black bars out, and let the opponent move and
     /// avoid. An opponent still standing in the gate tunnel (gates at 21.7 to 31 m) is brought inside.
     /// </summary>
-    private static void ForceStart(Arena arena)
+    private static void ForceStart(Arena arena, string why, bool bringClose)
     {
+        Log.Info("Duel", $"{why}: timeScale {Time.timeScale:0.00}, desired {TimeScaleManager.DesiredTimeScale:0.00}, " +
+                         $"canControl {PTTRPlayer.CanControl}, uiStop {PTTRPlayer.UIPreventingMovement}, " +
+                         $"combatStarted {Arena.CombatStarted}, arenaEnd {GameManager.ArenaEnd}, waveTime {Arena.WaveTime:0.0}");
         var where = "";
         try
         {
+            if (TimeScaleManager.DesiredTimeScale < 1f) TimeScaleManager.DesiredTimeScale = 1f;
+            PTTRPlayer.UIPreventingMovement = false;
+            GameManager.ArenaEnd = false;
             PTTRPlayer.CanControl = true;
             Arena.CombatStarted = true;
             EntityManager.StartCombat();
@@ -347,8 +355,16 @@ internal static class Duel
                     if (en.navMeshAgent != null) en.navMeshAgent.applyGravity = true;
                     var pos = en.transform.position;
                     var flat = new Vector3(pos.x, 0f, pos.z);
-                    where = $" opponent at {flat.magnitude:0.0} m from the centre";
-                    if (flat.magnitude > 18f)
+                    where = $"opponent at {flat.magnitude:0.0} m from the centre";
+                    var me = Game.Player != null ? Game.Player.transform.position : Vector3.zero;
+                    var off = pos - me; off.y = 0f;
+                    where += $", {off.magnitude:0.0} m from you, avoidance {en.DoAvoidance}, relation {en.CurrentPlayerRelation}";
+                    if (bringClose && off.magnitude > 8f)
+                    {
+                        en.Teleport(new Vector3(me.x, pos.y, me.z) + off.normalized * 6f, true);
+                        where += ", brought to 6 m";
+                    }
+                    else if (flat.magnitude > 18f)
                     {
                         en.Teleport(flat.normalized * 12f + Vector3.up * pos.y, true);
                         where += ", brought inside";
@@ -356,7 +372,30 @@ internal static class Duel
                 }
         }
         catch (Exception ex) { Log.Error("Duel", "force start: " + ex.Message); }
-        Log.Info("Duel", "the fight had not started after 16 s: started it" + where);
+        Log.Info("Duel", "started it; " + where);
+    }
+
+    /// <summary>
+    /// Stall check for the whole fight, not just its entrance (17:57 run: entrance finished, then you and
+    /// the opponent 17 m away both stood still for good). An opponent more than 4 m from you who has not
+    /// moved 0.75 m in 8 s is stuck: start the fight again by hand and bring them closer.
+    /// </summary>
+    private static void WatchStall(float now, PTTRPlayer p)
+    {
+        if (_watchFrom < 0f || now < _watchFrom || p == null || PlayerDead || Arena.Instance == null) return;
+        Enemy foe = null;
+        var arr = Arena.Instance.enemies;
+        if (arr != null) foreach (var en in arr) if (en != null && !en.IsDead()) { foe = en; break; }
+        if (foe == null) { _stallRefAt = -1f; return; }
+        var pos = foe.transform.position;
+        var gap = pos - p.transform.position; gap.y = 0f;
+        if (gap.magnitude < 4f || _stallRefAt < 0f || (pos - _stallRef).magnitude > 0.75f)
+        {
+            _stallRef = pos; _stallRefAt = now; return;
+        }
+        if (now - _stallRefAt < 8f) return;
+        _stallRefAt = -1f;
+        ForceStart(Arena.Instance, "opponent has not moved for 8 s", true);
     }
 
     public static void Tick()
@@ -389,8 +428,12 @@ internal static class Duel
         if (_sentAt > 0f && now - _sentAt > 16f)
         {
             _sentAt = -1f;
-            if (!Arena.CombatStarted && Arena.Instance != null) ForceStart(Arena.Instance);
+            _watchFrom = now;
+            _stallRefAt = -1f;
+            if (!Arena.CombatStarted && Arena.Instance != null)
+                ForceStart(Arena.Instance, "the fight had not started after 16 s", false);
         }
+        WatchStall(now, p);
         // Empty hands for any other reason (knocked out of your hand when a block breaks, dropped):
         // 03:37 a flaming gladius vanished with no break or throw and the last minute was fists.
         if (p != null && Game.InPlay && !PlayerDead && _giveAt < 0f && _pendingUntil < 0f && _verifyAt < 0f
