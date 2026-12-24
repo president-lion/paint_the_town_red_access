@@ -33,6 +33,7 @@ internal static class Duel
     private static float? _lastHitDamage;
     private static float _throwAt = -100f;
     private static Vector3 _throwFrom;
+    private static IntPtr _thrownW;
     private static float? _thrownDamage;
     private static readonly HashSet<IntPtr> _before = new();
     private static readonly List<float> _sweeps = new();
@@ -253,6 +254,9 @@ internal static class Duel
             if (!_active || __instance.currentChallenge == null || _challenge == null
                 || __instance.currentChallenge.Pointer != _challenge.Pointer) return true;
             if (PlayerDead) { Finish(); return true; }
+            // Arena.Update also calls EndWave before the fight's enemy has spawned (seen after Retry:
+            // "kill 1 in 0.0 s", then a second fight on top of the first). No kill without a fight.
+            if (Arena.WaveTime < 1f) return false;
             // The old enemy may still be in the arena's list until the next fight is set up: one kill per fight.
             if (Time.unscaledTime < _quietUntil) { __instance.waveComplete = true; return false; }
             _quietUntil = Time.unscaledTime + 2f;
@@ -323,6 +327,7 @@ internal static class Duel
     private static void Give(PTTRPlayer p)
     {
         if (p == null || p.weaponAttack?.currentWeapon != null) return;
+        ClearWeapons(null); // your old weapons don't stay on the floor
         var info = RandomWeapon();
         _given = info;
         _before.Clear();
@@ -401,7 +406,11 @@ internal static class Duel
         {
             if (w == null || InPlayer(w) || (w.held && w.wasLastHeldByThisPlayer)
                 || w.GetComponentInParent<Enemy>() is { } e && !e.IsDead()) continue;
-            UnityEngine.AddressableAssets.Addressables.ReleaseInstance(w.gameObject);
+            if (_thrownW == w.Pointer && Time.unscaledTime - _throwAt < 3f) continue; // still flying at someone
+            // As EndWaveRoutine does; weapons not made through Addressables (it said "cleared 22" four
+            // times running) are destroyed instead.
+            if (!UnityEngine.AddressableAssets.Addressables.ReleaseInstance(w.gameObject))
+                UnityEngine.Object.Destroy(w.gameObject);
             n++;
         }
         if (n > 0 || p != null) Log.Info("Duel", $"cleared {n} weapons");
@@ -452,6 +461,11 @@ internal static class Duel
             _throwFrom = Game.Player.transform.position;
             var w = __instance.currentWeapon;
             _thrownDamage = w != null ? w.maxDamage : (float?)null;
+            _thrownW = w != null ? w.Pointer : IntPtr.Zero;
+            // A new weapon for your hand; the thrown one is cleared once it has landed.
+            _giveAt = _throwAt + 0.5f;
+            _sweeps.Add(_throwAt + 3.2f);
+            _sweeps.Sort();
         }
     }
 
