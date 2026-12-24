@@ -68,6 +68,31 @@ internal static class ArenaModes
         Log.Info("Arena", $"challenge list: {_realCount} of the game's, then {string.Join(", ", Names)}");
     }
 
+    private static float _nextHostile;
+
+    /// <summary>
+    /// In a mod challenge nobody is on your side. Enemy.CurrentPlayerRelation is
+    /// CharacterManager.FactionRelations[faction] (or the enemy's own playerRelation when faction is
+    /// below 0); ResetPlayerRelations leaves faction 26 Friendly. Anyone not Angry is made Angry.
+    /// </summary>
+    public static void KeepHostile()
+    {
+        if (!Running || !Game.InPlay || Time.unscaledTime < _nextHostile) return;
+        _nextHostile = Time.unscaledTime + 0.5f;
+        var list = CharacterManager.enemies;
+        var rel = CharacterManager.FactionRelations;
+        if (list == null) return;
+        foreach (var e in list)
+        {
+            if (e == null || e.IsDead() || e.CurrentPlayerRelation == Enemy.PlayerRelation.Angry) continue;
+            var f = e.faction;
+            Log.Info("Arena", $"{e.gameObject.name} was {e.CurrentPlayerRelation} (faction {f}): made angry");
+            if (f >= 0 && rel != null && f < rel.Length) rel[f] = Enemy.PlayerRelation.Angry;
+            else e.playerRelation = Enemy.PlayerRelation.Angry;
+            EnemyManager.RequiresRelationIconUpdate = true;
+        }
+    }
+
     /// <summary>The mod mode an index of the challenge scroller stands for, or None for the game's own.</summary>
     private static Mode ModeAt(int index) =>
         _realCount <= 0 || index < _realCount ? Mode.None : (Mode)(index - _realCount + 1);

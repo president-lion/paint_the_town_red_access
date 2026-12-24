@@ -77,12 +77,10 @@ internal static class Duel
     private static string DamageFile => Path.Combine(Log.Dir, "duel_weapons.txt");
 
     /// <summary>
-    /// The kind of person a challenge entry is, or null for monsters, the friendly faction (26, see
-    /// CharacterManager.ResetPlayerRelations) and people who wait to be attacked.
+    /// The kind of person a challenge entry is, or null for monsters (friendliness: ArenaModes.KeepHostile).
     /// </summary>
     private static DuelTiers.Kind? KindOf(Arena.ChallengeEnemy e)
     {
-        if (e.faction == CharacterManager.SpecialFriendlyFaction || e.dontAttackPlayerFirst) return null;
         var et = e.enemyType;
         if (et != Enemy.Type.Normal && et != Enemy.Type.BigGuy && et != Enemy.Type.Muscles
             && et != Enemy.Type.PegLeg && et != Enemy.Type.HookHand) return null;
@@ -138,7 +136,11 @@ internal static class Duel
                 }
             }
         }
-        if (_byKind[DuelTiers.Kind.Ordinary].Count == 0 || _weapons.Count == 0) return false;
+        if (_byKind[DuelTiers.Kind.Ordinary].Count == 0 || _weapons.Count == 0)
+        {
+            Log.Error("Duel", $"nothing to build from: {_byKind[DuelTiers.Kind.Ordinary].Count} ordinary people, {_weapons.Count} weapons");
+            return false;
+        }
         Rank();
         Log.Info("Duel", "people: " + string.Join(", ", _byKind.Select(kv => $"{kv.Value.Count} {kv.Key}")) +
                          $"; {_ranked.Count} weapon types, {_shields.Count} shields");

@@ -85,7 +85,7 @@ public sealed class Mod : MelonMod
         try { FreezeWatch.At("BrawlersBlunder"); BrawlersBlunder.Tick(); }
         catch (Exception ex) { Log.Once("BrawlersBlunder", ex); }
 
-        try { FreezeWatch.At("ArenaModes"); ArenaModes.Tick(); }
+        try { FreezeWatch.At("ArenaModes"); ArenaModes.Tick(); ArenaModes.KeepHostile(); }
         catch (Exception ex) { Log.Once("ArenaModes", ex); }
 
         try { FreezeWatch.At("Duel"); Duel.Tick(); }
