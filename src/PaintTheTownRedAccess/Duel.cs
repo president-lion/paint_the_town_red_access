@@ -23,7 +23,6 @@ internal static class Duel
     private const float RunningSpeed = 4.5f;
 
     private static readonly System.Random _rnd = new();
-    private static readonly List<Arena.ChallengeEnemy> _enemies = new();
     private static readonly List<WeaponInfo> _weapons = new();
     private static Arena.Challenge _challenge;
     private static DuelScore _score = new();
@@ -55,14 +54,10 @@ internal static class Duel
     /// <summary>The challenge for Arena.StartChallenge: three one-enemy fights.</summary>
     public static Arena.Challenge Build(Arena arena)
     {
-        _enemies.Clear();
-        _weapons.Clear();
-        if (!BrawlersBlunder.Pool(arena, _enemies, _weapons)) return null;
-        _weapons.RemoveAll(w => w.assetRef == null || w.isShield);
-        if (_weapons.Count == 0) return null;
+        if (!Collect(arena)) return null;
 
         var c = new Arena.Challenge { environmentMode = _rnd.Next(2), fights = new Il2CppList.List<Arena.Challenge.Fight>() };
-        for (var i = 0; i < 3; i++) c.fights.Add(NewFight(c.environmentMode));
+        for (var i = 0; i < 3; i++) c.fights.Add(NewFight(c.environmentMode, 0));
         _challenge = c;
         _score = new DuelScore();
         _active = true;
@@ -73,7 +68,143 @@ internal static class Duel
         return c;
     }
 
-    private static Arena.Challenge.Fight NewFight(int environment)
+    // ---- Who you fight: every human from the game's real challenges, by kind, and their weapons ranked ----
+
+    private static readonly Dictionary<DuelTiers.Kind, List<Arena.ChallengeEnemy>> _byKind = new();
+    private static readonly List<WeaponInfo> _ranked = new();   // one per weapon type, weakest first
+    private static readonly List<WeaponInfo> _shields = new();
+    private static readonly Dictionary<short, float> _damage = new();
+    private static string DamageFile => Path.Combine(Log.Dir, "duel_weapons.txt");
+
+    /// <summary>
+    /// The kind of person a challenge entry is, or null for monsters, the friendly faction (26, see
+    /// CharacterManager.ResetPlayerRelations) and people who wait to be attacked.
+    /// </summary>
+    private static DuelTiers.Kind? KindOf(Arena.ChallengeEnemy e)
+    {
+        if (e.faction == CharacterManager.SpecialFriendlyFaction || e.dontAttackPlayerFirst) return null;
+        var et = e.enemyType;
+        if (et != Enemy.Type.Normal && et != Enemy.Type.BigGuy && et != Enemy.Type.Muscles
+            && et != Enemy.Type.PegLeg && et != Enemy.Type.HookHand) return null;
+        switch (e.type)
+        {
+            case Arena.ChallengeEnemy.Type.BikerBoss: case Arena.ChallengeEnemy.Type.DiscoBoss:
+            case Arena.ChallengeEnemy.Type.PirateCaptain: case Arena.ChallengeEnemy.Type.DarkPirate:
+            case Arena.ChallengeEnemy.Type.Blackbeard:
+                return DuelTiers.Kind.Boss;
+        }
+        if (et == Enemy.Type.BigGuy || et == Enemy.Type.Muscles || e.bodyType != Enemy.BodyType.Normal
+            || e.type is Arena.ChallengeEnemy.Type.MusclePrisoner or Arena.ChallengeEnemy.Type.BigPrisoner
+                or Arena.ChallengeEnemy.Type.PrisonRiotGuard)
+            return DuelTiers.Kind.Big;
+        if (et == Enemy.Type.PegLeg || et == Enemy.Type.HookHand) return DuelTiers.Kind.Odd;
+        if (e.type is Arena.ChallengeEnemy.Type.Boxer or Arena.ChallengeEnemy.Type.DiscoBouncer
+            or Arena.ChallengeEnemy.Type.PrisonGuard) return DuelTiers.Kind.Guard;
+        return DuelTiers.Kind.Ordinary;
+    }
+
+    private static bool Collect(Arena arena)
+    {
+        _byKind.Clear(); _ranked.Clear(); _shields.Clear(); _weapons.Clear();
+        foreach (DuelTiers.Kind k in Enum.GetValues(typeof(DuelTiers.Kind))) _byKind[k] = new();
+        var seen = new HashSet<IntPtr>();
+        var weaponIds = new HashSet<short>();
+        var shieldIds = new HashSet<short>();
+        void AddWeapon(WeaponInfo w)
+        {
+            if (w == null || w.assetRef == null) return;
+            if (w.isShield) { if (shieldIds.Add(w.shieldTypeID)) _shields.Add(w); }
+            else if (weaponIds.Add(w.weaponTypeID)) _weapons.Add(w);
+        }
+        foreach (var set in new[] { arena.challenges, arena.arenaChallenges })
+        {
+            if (set == null) continue;
+            foreach (var ac in set)
+            {
+                if (ac == null || ac.challenge == null || !seen.Add(ac.challenge.Pointer)) continue;
+                foreach (var fight in ac.challenge.fights)
+                {
+                    if (fight == null) continue;
+                    if (fight.enemies != null)
+                        foreach (var e in fight.enemies)
+                        {
+                            if (e == null) continue;
+                            AddWeapon(e.weaponInfo);
+                            AddWeapon(e.shieldInfo);
+                            if (KindOf(e) is { } k) _byKind[k].Add(e);
+                        }
+                    if (fight.weapons != null)
+                        foreach (var w in fight.weapons) AddWeapon(w?.weaponInfo);
+                }
+            }
+        }
+        if (_byKind[DuelTiers.Kind.Ordinary].Count == 0 || _weapons.Count == 0) return false;
+        Rank();
+        Log.Info("Duel", "people: " + string.Join(", ", _byKind.Select(kv => $"{kv.Value.Count} {kv.Key}")) +
+                         $"; {_ranked.Count} weapon types, {_shields.Count} shields");
+        return true;
+    }
+
+    /// <summary>
+    /// Weapons sorted by the prefab's WeaponBase.maxDamage. Known values come from duel_weapons.txt
+    /// (filled whenever a weapon is seen); unknown ones are loaded once from their asset.
+    /// </summary>
+    private static void Rank()
+    {
+        LoadDamage();
+        var loaded = 0;
+        foreach (var w in _weapons)
+        {
+            if (_damage.ContainsKey(w.weaponTypeID)) continue;
+            try
+            {
+                var go = w.assetRef.LoadAssetAsync<GameObject>().WaitForCompletion();
+                var wb = go != null ? go.GetComponentInChildren<WeaponBase>(true) : null;
+                if (wb != null) { _damage[w.weaponTypeID] = wb.maxDamage; loaded++; }
+            }
+            catch (Exception ex) { Log.Once("DuelRank", ex); }
+        }
+        _ranked.AddRange(_weapons.OrderBy(w => _damage.TryGetValue(w.weaponTypeID, out var d) ? d : 0.6f));
+        if (loaded > 0) SaveDamage();
+        Log.Info("Duel", $"weapons ranked ({loaded} loaded): " +
+                         string.Join(", ", _ranked.Select(w => $"{w.name} {(_damage.TryGetValue(w.weaponTypeID, out var d) ? d.ToString("0.00") : "?")}")));
+    }
+
+    private static void LoadDamage()
+    {
+        try
+        {
+            if (!File.Exists(DamageFile)) return;
+            foreach (var line in File.ReadAllLines(DamageFile))
+            {
+                var f = line.Split('\t');
+                if (f.Length >= 2 && short.TryParse(f[0], out var id)
+                    && float.TryParse(f[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var d))
+                    _damage[id] = d;
+            }
+        }
+        catch (Exception ex) { Log.Once("DuelDamageLoad", ex); }
+    }
+
+    private static void SaveDamage()
+    {
+        try
+        {
+            File.WriteAllLines(DamageFile, _damage.Select(kv =>
+                $"{kv.Key}\t{kv.Value.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture)}"));
+        }
+        catch (Exception ex) { Log.Once("DuelDamageSave", ex); }
+    }
+
+    private static WeaponInfo WeaponFor(DuelTiers.Tier t)
+    {
+        var list = _ranked.Count > 0 ? _ranked : _weapons;
+        if (t.Random) return list[_rnd.Next(list.Count)];
+        var (from, to) = DuelTiers.WeaponRange(t, list.Count);
+        return list[_rnd.Next(from, to + 1)];
+    }
+
+    private static Arena.Challenge.Fight NewFight(int environment, int kills)
     {
         var f = new Arena.Challenge.Fight
         {
@@ -86,10 +217,21 @@ internal static class Duel
             enemies = new Il2CppList.List<Arena.ChallengeEnemy>(),
             weapons = new Il2CppList.List<Arena.ChallengeWeapon>(),
         };
-        var e = BrawlersBlunder.Copy(_enemies[_rnd.Next(_enemies.Count)]);
-        e.weaponInfo = RandomWeapon();
+        var tier = DuelTiers.For(kills);
+        var kinds = tier.Kinds.Where(k => _byKind[k].Count > 0).ToList();
+        if (kinds.Count == 0) kinds.Add(DuelTiers.Kind.Ordinary);
+        var kind = kinds[_rnd.Next(kinds.Count)];
+        var from = _byKind[kind];
+        var src = from[_rnd.Next(from.Count)];
+        var e = BrawlersBlunder.Copy(src);
+        var weapon = WeaponFor(tier);
+        e.weaponInfo = weapon;
         e.shieldInfo = null;
+        if (_shields.Count > 0 && weapon.canHoldWithShield && _rnd.NextDouble() < tier.ShieldChance)
+            e.shieldInfo = _shields[_rnd.Next(_shields.Count)];
         f.enemies.Add(e);
+        Log.Info("Duel", $"opponent {kills + 1}: level {tier.Level}, {kind} {src.type}, {weapon.name}" +
+                         (e.shieldInfo != null ? $" and {e.shieldInfo.name}" : ""));
         return f;
     }
 
@@ -117,7 +259,11 @@ internal static class Duel
             Log.Info("Duel", $"kill {_score.Kills} in {Arena.WaveTime:0.0} s, weapon damage {(_lastHitDamage?.ToString("0.00") ?? "fists")}, score {_score.Total}");
             Speech.Say(string.Format(Strings.DuelKill, _score.Kills), interrupt: false);
             if (Arena.CurrentFightIndex >= 1) Arena.CurrentFightIndex = 0;
-            var next = NewFight(_challenge.environmentMode);
+            var next = NewFight(_challenge.environmentMode, _score.Kills);
+            var was = DuelTiers.For(_score.Kills - 1).Level;
+            var now = DuelTiers.For(_score.Kills);
+            if (now.Level != was)
+                Speech.Say(now.Random ? Strings.DuelAnything : Strings.DuelTougher, interrupt: false);
             var p = Game.Player;
             if (p != null)
             {
@@ -205,6 +351,7 @@ internal static class Duel
         _givenName = TextClean.ThingName(best.gameObject.name);
         _verifyAt = now + 0.5f;
         Log.Info("Duel", $"gave {best.gameObject.name}, maxDamage {best.maxDamage:0.00}");
+        if (_given != null && !_damage.ContainsKey(_given.weaponTypeID)) { _damage[_given.weaponTypeID] = best.maxDamage; SaveDamage(); }
     }
 
     /// <summary>

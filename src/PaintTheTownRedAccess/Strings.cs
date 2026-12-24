@@ -116,6 +116,8 @@ internal static class Strings
     public const string DuelGot = "you have {0}";
     public const string DuelKill = "{0} down";
     public const string DuelNext = "next opponent coming";
+    public const string DuelTougher = "tougher opponents now";
+    public const string DuelAnything = "from now on, anyone with anything";
     public const string HitLine = "{0} their {1}";
     public const string HitNice = "nice! ";
     public const string DeathSever = "nice! you cut their {0} off!";
