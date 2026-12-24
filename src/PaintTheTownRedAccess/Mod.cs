@@ -84,6 +84,12 @@ public sealed class Mod : MelonMod
         catch (Exception ex) { Log.Once("Places", ex); }
         try { FreezeWatch.At("BrawlersBlunder"); BrawlersBlunder.Tick(); }
         catch (Exception ex) { Log.Once("BrawlersBlunder", ex); }
+
+        try { FreezeWatch.At("ArenaModes"); ArenaModes.Tick(); }
+        catch (Exception ex) { Log.Once("ArenaModes", ex); }
+
+        try { FreezeWatch.At("Duel"); Duel.Tick(); }
+        catch (Exception ex) { Log.Once("Duel", ex); }
         try { FreezeWatch.At("WallBump"); WallBump.Tick(); }
         catch (Exception ex) { Log.Once("WallBump", ex); }
         try { FreezeWatch.At("PathSounds"); PathSounds.Tick(); }
@@ -154,6 +160,8 @@ public sealed class Mod : MelonMod
         Reset("Openings", Openings.OnSceneLoaded);
         Reset("WallBump", WallBump.OnSceneLoaded);
         Reset("BrawlersBlunder", BrawlersBlunder.OnSceneLoaded);
+        Reset("ArenaModes", ArenaModes.OnSceneLoaded);
+        Reset("Duel", Duel.OnSceneLoaded);
         Reset("ButtonMenu", ButtonMenu.OnSceneLoaded);
         Reset("WorkshopMenu", WorkshopMenu.OnSceneLoaded);
         Reset("LevelButtons", LevelButtons.OnSceneLoaded);

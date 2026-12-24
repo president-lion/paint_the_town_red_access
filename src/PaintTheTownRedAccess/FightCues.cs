@@ -86,6 +86,7 @@ internal static class FightCues
     /// <summary>From CombatLog's GetPunched patch.</summary>
     public static void Blow(bool landed, bool blocking, float damage, float before, float after)
     {
+        Duel.Blow(landed, blocking, damage, before, after);
         if (!Settings.FightSounds || !FightLogic.Blocked(landed, blocking, damage, before, after)) return;
         Fmod.Stop(_blocked); // the file may be long: the next block starts it afresh
         _blocked = Cues.Play2D(Cues.Cue.Blocked, 0.5f);

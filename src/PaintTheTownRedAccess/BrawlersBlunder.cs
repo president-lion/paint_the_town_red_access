@@ -6,8 +6,8 @@ using Il2CppList = Il2CppSystem.Collections.Generic;
 namespace PaintTheTownRedAccess;
 
 /// <summary>
-/// "The Blind Brawler's Blunder": a practice scenario built on the game's own arena. Press B
-/// outside a level to switch it on, then start any arena challenge: Arena.StartChallenge (a
+/// "The Blind Brawler's Blunder": a practice scenario built on the game's own arena, picked at the
+/// end of the arena's challenge list (ArenaModes). Arena.StartChallenge (a
 /// real call from Arena.Start; it sets currentChallenge and calls BeginNextFight, which reads
 /// fights[CurrentFightIndex] and fights.Count, so any length works) gets a generated challenge
 /// instead. Ten fights (ArenaChallengeIcons has art for ten waves) that grow from three
@@ -41,15 +41,6 @@ internal static class BrawlersBlunder
     private static bool _running;
     private static float _nextDrop;
 
-    public static bool On { get; private set; }
-
-    public static void Toggle()
-    {
-        On = !On;
-        Speech.Say(On ? Strings.BlunderOn : Strings.BlunderOff);
-        Log.Info("Blunder", "mode " + (On ? "on" : "off"));
-    }
-
     public static void OnSceneLoaded()
     {
         _running = false;
@@ -61,13 +52,22 @@ internal static class BrawlersBlunder
     {
         private static void Prefix(Arena __instance, ref Arena.Challenge challenge)
         {
-            if (!On || !NetworkManager.IsSinglePlayer) return; // clients would rebuild the real challenge from its index
+            if (ArenaModes.Current == ArenaModes.Mode.None || !NetworkManager.IsSinglePlayer) return; // clients would rebuild the real challenge from its index
             try
             {
+                if (ArenaModes.Current == ArenaModes.Mode.Duel)
+                {
+                    var duel = Duel.Build(__instance);
+                    if (duel == null) return;
+                    challenge = duel;
+                    ArenaModes.Running = true;
+                    return;
+                }
                 var made = Build(__instance);
                 if (made == null) return;
                 challenge = made;
                 _running = true;
+                ArenaModes.Running = true;
                 _nextDrop = Time.time + 15f;
                 Speech.Say(string.Format(Strings.BlunderStart, Fights), interrupt: false);
             }
@@ -81,8 +81,8 @@ internal static class BrawlersBlunder
     // all direct calls from EndWave). While Blunder runs, none of them may run.
     private static bool SkipStat(string what)
     {
-        if (!_running) return true;
-        Log.Info("Blunder", "kept out of the real stats: " + what);
+        if (!ArenaModes.Running) return true;
+        Log.Info("Arena", "kept out of the real stats: " + what);
         return false;
     }
 
@@ -101,11 +101,9 @@ internal static class BrawlersBlunder
     [HarmonyPatch(typeof(Arena), nameof(Arena.CheckArenaChallengeAchievements))]
     private static class NoChallengeAchievements { private static bool Prefix() => SkipStat("arena achievements"); }
 
-    /// <summary>Collects every enemy and weapon entry from the real challenges, then deals out ten fights.</summary>
-    private static Arena.Challenge Build(Arena arena)
+    /// <summary>Every ordinary enemy entry and every weapon from the game's real challenges.</summary>
+    public static bool Pool(Arena arena, List<Arena.ChallengeEnemy> enemies, List<WeaponInfo> weapons)
     {
-        var enemies = new List<Arena.ChallengeEnemy>();
-        var weapons = new List<WeaponInfo>();
         var seen = new HashSet<IntPtr>();
         foreach (var set in new[] { arena.challenges, arena.arenaChallenges })
         {
@@ -125,8 +123,16 @@ internal static class BrawlersBlunder
                 }
             }
         }
-        Log.Info("Blunder", $"pool: {enemies.Count} ordinary enemies, {weapons.Count} weapons");
-        if (enemies.Count == 0 || weapons.Count == 0) return null;
+        Log.Info("Arena", $"pool: {enemies.Count} ordinary enemies, {weapons.Count} weapons");
+        return enemies.Count > 0 && weapons.Count > 0;
+    }
+
+    /// <summary>Deals out ten fights from the pool.</summary>
+    private static Arena.Challenge Build(Arena arena)
+    {
+        var enemies = new List<Arena.ChallengeEnemy>();
+        var weapons = new List<WeaponInfo>();
+        if (!Pool(arena, enemies, weapons)) return null;
         _weaponPool.Clear();
         _weaponPool.AddRange(weapons);
 
@@ -169,7 +175,7 @@ internal static class BrawlersBlunder
     }
 
     /// <summary>A fresh enemy entry like the original, placed on a ring round the middle, facing in.</summary>
-    private static Arena.ChallengeEnemy Copy(Arena.ChallengeEnemy src)
+    public static Arena.ChallengeEnemy Copy(Arena.ChallengeEnemy src)
     {
         var ang = (float)(_rnd.NextDouble() * Math.PI * 2);
         var dist = 12f + (float)_rnd.NextDouble() * 5f;

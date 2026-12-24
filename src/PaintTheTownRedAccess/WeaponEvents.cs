@@ -36,6 +36,7 @@ internal static class WeaponEvents
             var held = Game.Player?.weaponAttack?.currentWeapon;
             if (held == null || __instance == null || held.Pointer != __instance.Pointer) return;
             Cues.Play2D(Cues.Cue.Break);
+            Duel.HeldBroke();
             Log.Info("Weapon", $"held weapon broke: {__instance.name}");
         }
     }

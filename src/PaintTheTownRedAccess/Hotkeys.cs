@@ -42,7 +42,6 @@ internal static class Hotkeys
         if (Input.GetKeyDown(KeyCode.PageUp)) Page(-1, ctrl, inPlay);
         if (Input.GetKeyDown(KeyCode.PageDown)) Page(1, ctrl, inPlay);
 
-        if (!inPlay && Input.GetKeyDown(KeyCode.B) && !ctrl && !shift && !TypingInGame()) BrawlersBlunder.Toggle();
 
         if (inPlay)
         {

@@ -109,8 +109,16 @@ internal static class Strings
     public const string RadarOff = "enemy sounds off";
     public const string SeekOff = "weapon guide off";
     public const string NoWeapons = "no loose weapons";
-    public const string BlunderOn = "the blind brawler's blunder on. start any arena challenge to play it";
-    public const string BlunderOff = "the blind brawler's blunder off";
+    // Mod challenges at the end of the arena's challenge list (ArenaModes).
+    public const string BlunderName = "the blind brawler's blunder";
+    public const string DuelName = "the 1 vs 1 man";
+    public const string DuelStart = "the 1 vs 1 man. one enemy at a time, as many as you can";
+    public const string DuelGot = "you have {0}";
+    public const string DuelKill = "{0} down";
+    public const string DuelOver = "the 1 vs 1 man is over. score {0}: {1} kills, {2} points for speed, {3} for weapons, {4} blocks, {5} thrown hits, {6} running hits.";
+    public const string DuelNewBest = "a new best, beating {0}.";
+    public const string DuelFirstBest = "your first score.";
+    public const string DuelBest = "your best is {0}.";
     public const string BlunderStart = "the blind brawler's blunder. {0} fights. weapons fall from the sky";
     public const string CantReach = "can't reach {0}";
     public const string SeekHigh = "up high";
