@@ -34,6 +34,7 @@ internal static class Duel
     private static float _throwAt = -100f;
     private static Vector3 _throwFrom;
     private static IntPtr _thrownW;
+    private static float _emptySince = -1f;
     private static float? _thrownDamage;
     private static readonly HashSet<IntPtr> _before = new();
     private static readonly List<float> _sweeps = new();
@@ -290,6 +291,7 @@ internal static class Duel
                 if (fwd.sqrMagnitude > 1e-4f) next.playerStartRotation = Quaternion.LookRotation(fwd);
             }
             _challenge.fights[1] = next;
+            _verifyAt = _pendingUntil = -1f; // a gift arriving now is dropped below: not a bad weapon
             ClearWeapons(p);
             __instance.waveComplete = true; // Update stays out until BeginNextFight clears it
             // The next opponent waits until the new weapon is in your hand (3 s at least, 8 s at most),
@@ -330,6 +332,15 @@ internal static class Duel
             Log.Info("Duel", "next opponent coming");
             Arena.Instance?.BeginNextWave();
         }
+        // Empty hands for any other reason (knocked out of your hand when a block breaks, dropped):
+        // 03:37 a flaming gladius vanished with no break or throw and the last minute was fists.
+        if (p != null && Game.InPlay && !PlayerDead && _giveAt < 0f && _pendingUntil < 0f && _verifyAt < 0f
+            && _nextAt < 0f && p.weaponAttack != null && p.weaponAttack.currentWeapon == null)
+        {
+            if (_emptySince < 0f) _emptySince = now;
+            else if (now - _emptySince > 1.5f) { _emptySince = -1f; _giveAt = now; Log.Info("Duel", "hands empty: a new weapon"); }
+        }
+        else _emptySince = -1f;
         if (_giveAt > 0f && now >= _giveAt && Game.InPlay && !PlayerDead) { _giveAt = -1f; Give(p); }
         if (_pendingUntil > 0f) TakePending(p, now);
     }
