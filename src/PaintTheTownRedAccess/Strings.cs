@@ -115,6 +115,9 @@ internal static class Strings
     public const string DuelStart = "the 1 vs 1 man. one enemy at a time, as many as you can";
     public const string DuelGot = "you have {0}";
     public const string DuelKill = "{0} down";
+    public const string DuelNext = "next opponent coming";
+    public const string HitLine = "{0} their {1}";
+    public const string HitNice = "nice! ";
     public const string DuelOver = "the 1 vs 1 man is over. score {0}: {1} kills, {2} points for speed, {3} for weapons, {4} blocks, {5} thrown hits, {6} running hits.";
     public const string DuelNewBest = "a new best, beating {0}.";
     public const string DuelFirstBest = "your first score.";

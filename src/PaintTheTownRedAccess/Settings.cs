@@ -55,6 +55,9 @@ internal static class Settings
     public static bool PlaceNames => _placeNames?.Value ?? true;
     /// <summary>Your feet stop at the edge of deadly water (WaterGuard).</summary>
     public static bool WaterStop => _waterStop?.Value ?? false;
+    /// <summary>Say where your hits land, "smashed their head" (HitCalls).</summary>
+    public static bool HitCalls => _hitCalls?.Value ?? true;
+    private static MelonPreferences_Entry<bool> _hitCalls;
     /// <summary>Say what the picture shows in the story scenes (Cutscenes).</summary>
     public static bool SceneDescriptions => _scenes?.Value ?? true;
     /// <summary>Kills, falls, someone behind you, hurts, blocks, low health (FightCues).</summary>
@@ -87,6 +90,8 @@ internal static class Settings
             "Say what can be seen in the story scenes: the lift ride, boss entrances, the ending and the credits");
         _fight = cat.CreateEntry("FightSounds", true, "Fight sounds",
             "Sounds for enemies killed, knocked down, back up or close behind you, for being hurt, blocking, low health, an empty gun and running out of stamina");
+        _hitCalls = cat.CreateEntry("HitCalls", true, "Say where your hits land",
+            "After each of your hits, what it did and where: smashed their head, sliced off their left arm");
         _waterStop = cat.CreateEntry("WaterStop", true, "Stop at deadly water",
             "Your feet stop at the edge of water that would kill you, and Space does nothing while a jump would land in it");
         _keyRemap = cat.CreateEntry("KeyRemap", true, "Keyboard attack and block",

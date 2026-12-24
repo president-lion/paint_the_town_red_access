@@ -20,6 +20,7 @@
     <Compile Include="../../src/PaintTheTownRedAccess/FreezeWatch.cs" Link="Linked/FreezeWatch.cs" />
     <Compile Include="../../src/PaintTheTownRedAccess/FightLogic.cs" Link="Linked/FightLogic.cs" />
     <Compile Include="../../src/PaintTheTownRedAccess/DuelScore.cs" Link="Linked/DuelScore.cs" />
+    <Compile Include="../../src/PaintTheTownRedAccess/HitWords.cs" Link="Linked/HitWords.cs" />
     <Compile Include="../../src/PaintTheTownRedAccess/Narration.cs" Link="Linked/Narration.cs" />
     <Compile Include="../../src/PaintTheTownRedAccess/Corridor.cs" Link="Linked/Corridor.cs" />
     <Compile Include="..\..\src\PaintTheTownRedAccess\WayFinder.cs" Link="Linked\WayFinder.cs" />

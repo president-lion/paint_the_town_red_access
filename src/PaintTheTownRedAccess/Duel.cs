@@ -13,7 +13,7 @@ namespace PaintTheTownRedAccess;
 ///
 /// Endless on the arena's own fight flow: the challenge has three fights. When the enemy is dead
 /// Arena.Update calls EndWave; the duel skips it (no cleanup, result panel or "next wave" button),
-/// moves CurrentFightIndex back from 1 to 0 and calls BeginNextWave at once, so the next fight is
+/// moves CurrentFightIndex back from 1 to 0, hands you a new weapon and then calls BeginNextWave, so the next fight is
 /// always fights[1], rebuilt each time with a fresh enemy and your current spot as the start; the
 /// third is never reached. When you die EndWave runs as usual, and the score is read out
 /// (DuelScore) and the best kept in duel_best.txt.
@@ -28,7 +28,7 @@ internal static class Duel
     private static Arena.Challenge _challenge;
     private static DuelScore _score = new();
     private static bool _active;
-    private static float _giveAt = -1f, _pendingUntil = -1f, _quietUntil;
+    private static float _giveAt = -1f, _pendingUntil = -1f, _quietUntil, _nextAt = -1f, _nextLatest;
     private static Vector3 _pending, _lastPos;
     private static float _speed, _lastHit;
     private static float? _lastHitDamage;
@@ -46,7 +46,7 @@ internal static class Duel
     public static void OnSceneLoaded()
     {
         if (_active) Finish(); // left in the middle (restart, quit)
-        _giveAt = _pendingUntil = _verifyAt = -1f;
+        _giveAt = _pendingUntil = _verifyAt = _nextAt = -1f;
         _tries = 0;
     }
 
@@ -100,7 +100,7 @@ internal static class Duel
     {
         /// <summary>
         /// A kill: instead of the game's end of wave (cleanup, result panel, "next wave" button) the next
-        /// fight starts at once through BeginNextWave, as that button would. You stay where you are.
+        /// fight starts through BeginNextWave (as that button would) once your new weapon is in hand. You stay where you are.
         /// </summary>
         private static bool Prefix(Arena __instance)
         {
@@ -127,8 +127,11 @@ internal static class Duel
             _challenge.fights[1] = next;
             ClearWeapons(p);
             __instance.waveComplete = true; // Update stays out until BeginNextFight clears it
-            __instance.BeginNextWave();
-            _giveAt = Time.unscaledTime + 3f;
+            // The next opponent waits until the new weapon is in your hand (3 s at least, 8 s at most),
+            // so you are not hit while still empty-handed or getting up.
+            _giveAt = Time.unscaledTime + 0.8f;
+            _nextAt = Time.unscaledTime + 3f;
+            _nextLatest = Time.unscaledTime + 8f;
             return false;
         }
     }
@@ -148,6 +151,14 @@ internal static class Duel
         if (Game.InPlay && PlayerDead) { Finish(); return; }
 
         if (_verifyAt > 0f && now >= _verifyAt) Verify(p);
+        if (_nextAt > 0f && now >= _nextAt && p != null
+            && (p.weaponAttack?.currentWeapon != null || now >= _nextLatest))
+        {
+            _nextAt = -1f;
+            Speech.Say(Strings.DuelNext, interrupt: false);
+            Log.Info("Duel", "next opponent coming");
+            Arena.Instance?.BeginNextWave();
+        }
         if (_giveAt > 0f && now >= _giveAt && Game.InPlay && !PlayerDead) { _giveAt = -1f; Give(p); }
         if (_pendingUntil > 0f) TakePending(p, now);
     }

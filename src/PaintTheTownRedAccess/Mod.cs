@@ -162,6 +162,7 @@ public sealed class Mod : MelonMod
         Reset("BrawlersBlunder", BrawlersBlunder.OnSceneLoaded);
         Reset("ArenaModes", ArenaModes.OnSceneLoaded);
         Reset("Duel", Duel.OnSceneLoaded);
+        Reset("HitCalls", HitCalls.OnSceneLoaded);
         Reset("ButtonMenu", ButtonMenu.OnSceneLoaded);
         Reset("WorkshopMenu", WorkshopMenu.OnSceneLoaded);
         Reset("LevelButtons", LevelButtons.OnSceneLoaded);
