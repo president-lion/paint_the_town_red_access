@@ -8,7 +8,8 @@ namespace PaintTheTownRedAccess;
 /// <summary>
 /// "The 1 vs 1 man" (ArenaModes): an endless duel. One ordinary enemy at a time, armed with a random
 /// weapon from the real challenges; you get a random weapon in your hand at the start of every fight
-/// and again whenever the one you hold breaks. Two spare weapons lie on the floor to throw.
+/// and again whenever the one you hold breaks. Between fights your weapon and everything on the floor
+/// are taken away.
 ///
 /// Endless on the arena's own fight flow: the challenge has three fights. When the enemy is dead
 /// Arena.Update calls EndWave; the duel skips it (no cleanup, result panel or "next wave" button),
@@ -34,6 +35,7 @@ internal static class Duel
     private static float _throwAt = -100f;
     private static Vector3 _throwFrom;
     private static float? _thrownDamage;
+    private static readonly HashSet<IntPtr> _before = new();
     private static WeaponInfo _given;
     private static string _givenName;
     private static float _verifyAt = -1f;
@@ -86,17 +88,6 @@ internal static class Duel
         e.weaponInfo = RandomWeapon();
         e.shieldInfo = null;
         f.enemies.Add(e);
-        for (var i = 0; i < 2; i++)
-        {
-            var ang = (float)(_rnd.NextDouble() * Math.PI * 2);
-            var dist = 3f + (float)_rnd.NextDouble() * 5f;
-            f.weapons.Add(new Arena.ChallengeWeapon
-            {
-                weaponInfo = RandomWeapon(),
-                position = new Vector3(Mathf.Sin(ang) * dist, 0.5f, Mathf.Cos(ang) * dist),
-                rotation = Quaternion.Euler(0f, (float)_rnd.NextDouble() * 360f, 0f),
-            });
-        }
         return f;
     }
 
@@ -134,6 +125,7 @@ internal static class Duel
                 if (fwd.sqrMagnitude > 1e-4f) next.playerStartRotation = Quaternion.LookRotation(fwd);
             }
             _challenge.fights[1] = next;
+            ClearWeapons(p);
             __instance.waveComplete = true; // Update stays out until BeginNextFight clears it
             __instance.BeginNextWave();
             _giveAt = Time.unscaledTime + 3f;
@@ -166,6 +158,8 @@ internal static class Duel
         if (p == null || p.weaponAttack?.currentWeapon != null) return;
         var info = RandomWeapon();
         _given = info;
+        _before.Clear();
+        foreach (var w in UnityEngine.Object.FindObjectsOfType<Weapon>()) if (w != null) _before.Add(w.Pointer);
         var fwd = Game.View != null ? Game.View.forward : p.transform.forward;
         fwd.y = 0f;
         _pending = p.transform.position + fwd.normalized * 0.7f + Vector3.up * 1.2f;
@@ -180,7 +174,8 @@ internal static class Duel
         var bestD = 2.5f;
         foreach (var w in UnityEngine.Object.FindObjectsOfType<Weapon>())
         {
-            if (w == null || w.isInShop) continue;
+            // Only the one just made: the player's own hidden power weapons (BigFireballWeapon) sit at the hand.
+            if (w == null || w.isInShop || _before.Contains(w.Pointer) || InPlayer(w)) continue;
             var d = Vector3.Distance(w.transform.position, _pending);
             if (d < bestD) { bestD = d; best = w; }
         }
@@ -216,6 +211,31 @@ internal static class Duel
         }
         if (++_tries <= 3 && _weapons.Count > 0) Give(p);
         else _tries = 0;
+    }
+
+    private static bool InPlayer(Component c) =>
+        c.GetComponentInParent<PTTRPlayer>() != null || c.GetComponentInParent<PTTRCamera>() != null;
+
+    /// <summary>
+    /// Between fights, as the game's own end of wave does: your weapon and shield are dropped and every
+    /// weapon lying about is removed, so each fight starts with a fresh gift and a clear floor.
+    /// </summary>
+    private static void ClearWeapons(PTTRPlayer p)
+    {
+        var wa = p?.weaponAttack;
+        if (wa != null)
+        {
+            if (wa.currentWeapon != null) wa.DropWeapon(false);
+            if (wa.currentShield != null) wa.DropShield(false);
+        }
+        var n = 0;
+        foreach (var w in UnityEngine.Object.FindObjectsOfType<Weapon>())
+        {
+            if (w == null || InPlayer(w) || w.GetComponentInParent<Enemy>() is { } e && !e.IsDead()) continue;
+            UnityEngine.AddressableAssets.Addressables.ReleaseInstance(w.gameObject);
+            n++;
+        }
+        Log.Info("Duel", $"cleared {n} weapons");
     }
 
     /// <summary>From WeaponEvents: the weapon in your hand broke.</summary>
